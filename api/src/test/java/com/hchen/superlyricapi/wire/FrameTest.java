@@ -3,7 +3,7 @@
  *
  * SuperLyricApi is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Lesser General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
+ * the Free Software Foundation, either version 2.1 of the License, or
  * (at your option) any later version.
  *
  * Copyright (C) 2025–2026 HChenX
@@ -36,7 +36,7 @@ public class FrameTest {
 
     @Test
     public void fullFrameSurvivesTheWire() {
-        State state = new State("song-1", 1, 1500L, 1.25f, PlaybackState.PLAYING);
+        State state = new State("song-1", 1, 1500L, 1.25f, PlaybackState.PLAYING, 30_000L);
         byte[] bytes = Frame.full(sampleLyric(), state).encode();
 
         Frame decoded = Frame.decode(bytes);
@@ -61,7 +61,7 @@ public class FrameTest {
     @Test
     public void stateFrameDoesNotCarryADocument() {
         Frame decoded = Frame.decode(Frame.state(
-            new State("song-1", 3, 5000L, 1f, PlaybackState.PAUSED)).encode());
+            new State("song-1", 3, 5000L, 1f, PlaybackState.PAUSED, 30_000L)).encode());
 
         assertEquals(Frame.Kind.STATE, decoded.getKind());
         assertEquals(3, decoded.getState().getIndex());

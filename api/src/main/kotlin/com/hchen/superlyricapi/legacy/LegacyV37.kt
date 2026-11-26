@@ -3,7 +3,7 @@
  *
  * SuperLyricApi is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Lesser General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
+ * the Free Software Foundation, either version 2.1 of the License, or
  * (at your option) any later version.
  *
  * Copyright (C) 2025–2026 HChenX
@@ -12,6 +12,7 @@
 
 package com.hchen.superlyricapi.legacy
 
+import android.os.SystemClock
 import com.hchen.superlyricapi.SuperLyricData
 import com.hchen.superlyricapi.SuperLyricLine
 import com.hchen.superlyricapi.SuperLyricWord
@@ -26,19 +27,19 @@ import com.hchen.superlyricapi.wire.Frame
 /**
  * v4 模型与 3.x 数据模型互转。
  */
-object LegacyV37 {
+internal object LegacyV37 {
 
     /**
-     * 转为 3.x 数据。当前行取首行，进度为 0。
+     * 转为 3.x 数据，当前行取首行，进度为 0。
      *
      * @param lyric v4 歌词文档
      * @return 3.x 数据
      */
     @JvmStatic
+    @JvmSynthetic
     fun project(lyric: Lyric): SuperLyricData {
-        val lines = lyric.lines
-        val projected = Array(lines.size) { index ->
-            val line = lines[index]
+        val projected = Array(lyric.lines.size) { index ->
+            val line = lyric.lines[index]
             SuperLyricLine(
                 line.text,
                 projectWords(line.words),
@@ -61,7 +62,7 @@ object LegacyV37 {
     }
 
     /**
-     * 转为 v4 帧。全量生成 FULL，点位生成 STATE；state 为 null，speed 为 1.0。
+     * 转为 v4 帧，全量生成 FULL，点位生成 STATE；speed 固定为 1.0。
      *
      * @param data 3.x 数据，可为 null
      * @param publisher 发布方包名，可为 null
@@ -69,9 +70,11 @@ object LegacyV37 {
      */
     @JvmStatic
     @JvmOverloads
+    @JvmSynthetic
     fun lift(data: SuperLyricData?, publisher: String? = null): Frame? {
         if (data == null) return null
 
+        val capturedAtMs = SystemClock.elapsedRealtime()
         if (data.hasAllLyrics()) {
             val doc = toLyric(data) ?: return null
             val index = if (data.hasCurrentLyricIndex()) {
@@ -81,7 +84,7 @@ object LegacyV37 {
             }
             return Frame.full(
                 doc,
-                State(doc.id, index, data.position.coerceAtLeast(0L), 1f, null),
+                State(doc.id, index, data.position.coerceAtLeast(0L), 1f, null, capturedAtMs),
                 publisher,
             )
         }
@@ -94,6 +97,7 @@ object LegacyV37 {
                     data.position.coerceAtLeast(0L),
                     1f,
                     null,
+                    capturedAtMs,
                 ),
                 publisher,
             )
@@ -101,20 +105,23 @@ object LegacyV37 {
         return Frame.stop(Stop(idOf(data), StopReason.STOPPED, publisher))
     }
 
+    @Suppress("UNCHECKED_CAST")
     private fun toLyric(data: SuperLyricData): Lyric? {
-        @Suppress("UNCHECKED_CAST")
         val raw = (data.allLyrics ?: return null) as Array<SuperLyricLine?>
 
-        val lines = raw.filterNotNull().map { source ->
-            Line(
-                source.text,
-                source.startTime,
-                source.endTime,
-                liftWords(source.words),
-                source.translation,
-                source.secondary,
-            )
-        }
+        val lines = raw.filterNotNull()
+            .map { source ->
+                val start = source.startTime.coerceAtLeast(0L)
+                Line(
+                    source.text,
+                    start,
+                    source.endTime.coerceAtLeast(start),
+                    liftWords(source.words),
+                    source.translation,
+                    source.secondary,
+                )
+            }
+            .sortedBy { it.start }
         if (lines.isEmpty()) return null
 
         return try {
@@ -123,7 +130,7 @@ object LegacyV37 {
                 data.title ?: "",
                 data.artist ?: "",
                 data.album ?: "",
-                data.duration,
+                data.duration.coerceAtLeast(0L),
                 lines,
             )
         } catch (invalid: IllegalArgumentException) {
@@ -135,7 +142,13 @@ object LegacyV37 {
         words?.takeIf { it.isNotEmpty() }?.map { SuperLyricWord(it.text, it.start, it.end) }?.toTypedArray()
 
     private fun liftWords(words: Array<SuperLyricWord>?): List<Word>? =
-        words?.filterNotNull()?.takeIf { it.isNotEmpty() }?.map { Word(it.word, it.startTime, it.endTime) }
+        words?.filterNotNull()
+            ?.map { word ->
+                val start = word.startTime.coerceAtLeast(0L)
+                Word(word.word, start, word.endTime.coerceAtLeast(start))
+            }
+            ?.sortedBy { it.start }
+            ?.takeIf { it.isNotEmpty() }
 
     private fun idOf(data: SuperLyricData): String =
         data.lyricId?.takeIf { it.isNotEmpty() } ?: metaKey(data.title, data.artist)

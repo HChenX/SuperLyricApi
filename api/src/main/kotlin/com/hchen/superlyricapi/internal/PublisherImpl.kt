@@ -3,7 +3,7 @@
  *
  * SuperLyricApi is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Lesser General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
+ * the Free Software Foundation, either version 2.1 of the License, or
  * (at your option) any later version.
  *
  * Copyright (C) 2025–2026 HChenX
@@ -33,12 +33,14 @@ internal object PublisherImpl : Publisher {
         }
     }
 
-    override fun clear() {
-        val transport = BinderHub.transport() ?: return
-        try {
+    override fun clear(): Boolean {
+        val transport = BinderHub.transport() ?: return false
+        return try {
             transport.clear()
+            true
         } catch (_: RemoteException) {
             BinderHub.reset()
+            false
         }
     }
 }

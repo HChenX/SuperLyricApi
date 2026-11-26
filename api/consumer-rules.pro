@@ -1,25 +1,20 @@
-# SuperLyricApi 4.0 consumer rules.
+# SuperLyricApi 5.0 consumer rules.
 #
-# v4 的线格式由反射读取 @Wire 字段，调用方的 R8 若裁掉这些字段，
-# 编解码会在运行期静默丢数据。
+# 线上编解码不再依赖注解与反射，下面几条是唯一的运行时约定。
 
--keepattributes RuntimeVisibleAnnotations,AnnotationDefault
+# 枚举常量名直接写入帧，改名会破坏协议。
+-keepclassmembers enum com.hchen.superlyricapi.** { *; }
 
-# 保留所有被 @Wire 标注的字段
--keepclassmembers,allowobfuscation class com.hchen.superlyricapi.** {
-    @com.hchen.superlyricapi.wire.Wire <fields>;
-}
+# 3.x Parcelable 的类名写入 parcel，两端必须一致。
+-keep class com.hchen.superlyricapi.SuperLyricData { *; }
+-keep class com.hchen.superlyricapi.SuperLyricLine { *; }
+-keep class com.hchen.superlyricapi.SuperLyricWord { *; }
 
-# 保留注解本身
--keep @interface com.hchen.superlyricapi.wire.Wire
-
-# 保留 AIDL 生成的接口与 Stub
--keep interface com.hchen.superlyricapi.** { *; }
--keep class com.hchen.superlyricapi.**$Stub { *; }
--keep class com.hchen.superlyricapi.**$Stub$Proxy { *; }
-
-# 保留公开入口
+# 公开入口保持名称，便于宿主定位异常栈。
 -keep class com.hchen.superlyricapi.SuperLyric { public *; }
 -keep interface com.hchen.superlyricapi.Publisher { *; }
 -keep interface com.hchen.superlyricapi.Receiver { *; }
 -keep interface com.hchen.superlyricapi.LyricListener { *; }
+
+# 隐藏 API 由平台提供，编译期只有桩类。
+-dontwarn android.os.ServiceManager

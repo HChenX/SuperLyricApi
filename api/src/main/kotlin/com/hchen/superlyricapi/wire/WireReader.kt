@@ -3,7 +3,7 @@
  *
  * SuperLyricApi is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Lesser General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
+ * the Free Software Foundation, either version 2.1 of the License, or
  * (at your option) any later version.
  *
  * Copyright (C) 2025–2026 HChenX
@@ -11,14 +11,13 @@
 package com.hchen.superlyricapi.wire
 
 /**
- * 大端字节读取器。
+ * 大端字节读取器，越界与非法长度一律拒绝。
  */
 internal class WireReader(private val buffer: ByteArray) {
-    private val limit = buffer.size
     private var cursor = 0
 
     private fun ensure(count: Int) {
-        if (count < 0 || cursor + count > limit) {
+        if (count < 0 || count > buffer.size - cursor) {
             throw WireFormatException("Truncated payload at $cursor, need $count")
         }
     }
@@ -31,9 +30,9 @@ internal class WireReader(private val buffer: ByteArray) {
     fun readInt(): Int {
         ensure(4)
         val value = ((buffer[cursor].toInt() and 0xFF) shl 24) or
-            ((buffer[cursor + 1].toInt() and 0xFF) shl 16) or
-            ((buffer[cursor + 2].toInt() and 0xFF) shl 8) or
-            (buffer[cursor + 3].toInt() and 0xFF)
+                ((buffer[cursor + 1].toInt() and 0xFF) shl 16) or
+                ((buffer[cursor + 2].toInt() and 0xFF) shl 8) or
+                (buffer[cursor + 3].toInt() and 0xFF)
         cursor += 4
         return value
     }
@@ -46,18 +45,9 @@ internal class WireReader(private val buffer: ByteArray) {
 
     fun readFloat(): Float = Float.fromBits(readInt())
 
-    fun readDouble(): Double = Double.fromBits(readLong())
-
-    fun readRaw(length: Int): ByteArray {
-        ensure(length)
-        val out = buffer.copyOfRange(cursor, cursor + length)
-        cursor += length
-        return out
-    }
-
-    fun readString(): String? {
+    fun readString(): String {
         val length = readInt()
-        if (length < 0) return null
+        if (length < 0) throw WireFormatException("Negative string length: $length")
 
         ensure(length)
         val value = String(buffer, cursor, length, Charsets.UTF_8)
@@ -68,7 +58,7 @@ internal class WireReader(private val buffer: ByteArray) {
     fun position(): Int = cursor
 
     fun position(newPosition: Int) {
-        if (newPosition !in 0..limit) {
+        if (newPosition !in 0..buffer.size) {
             throw WireFormatException("Illegal position $newPosition")
         }
         cursor = newPosition

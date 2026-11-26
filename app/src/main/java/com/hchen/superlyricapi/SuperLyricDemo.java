@@ -3,7 +3,7 @@
  *
  * SuperLyricApi is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Lesser General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
+ * the Free Software Foundation, either version 2.1 of the License, or
  * (at your option) any later version.
  *
  * Copyright (C) 2025–2026 HChenX
@@ -12,7 +12,6 @@ package com.hchen.superlyricapi;
 
 import com.hchen.superlyricapi.model.Line;
 import com.hchen.superlyricapi.model.Lyric;
-import com.hchen.superlyricapi.model.PlaybackState;
 import com.hchen.superlyricapi.model.Stop;
 import com.hchen.superlyricapi.model.Word;
 
@@ -33,52 +32,28 @@ public class SuperLyricDemo {
         SuperLyric.receiver().register(new LyricListener() {
             @Override
             public void onLyric(LyricView view) {
-                // view 已是合成后的完整状态
                 Lyric doc = view.getLyric();
-                String title = doc.getTitle();
-                String artist = doc.getArtist();
-                long duration = doc.getDuration();
-                int total = doc.getLineCount();
-
-                long position = view.getPosition();
-                float speed = view.getSpeed();
-                // PLAYING / PAUSED / BUFFERING / STOPPED / ERROR
-                PlaybackState state = view.getState();
-
-                // 当前行
                 Line line = view.getLine();
                 if (line != null) {
-                    String text = line.getText();
-                    long start = line.getStart();
-                    long end = line.getEnd();
-                    String translation = line.getTranslation();
-                    String phonetic = line.getPhonetic();
-
-                    List<Word> words = line.getWords(); // 可能为 null
-                    if (words != null) {
-                        for (Word word : words) {
-                            String w = word.getText();
-                            long ws = word.getStart();
-                            long we = word.getEnd();
-                        }
-                    }
+                    List<Word> words = line.getWords();
                 }
 
-                // 整首歌词，以及当前行前后的切片
-                List<Line> all = doc.getLines();
-                int index = view.getIndex();
-                List<Line> played = view.getPlayed();
-                List<Line> upcoming = view.getUpcoming();
+                // 快照之后用单调时钟外推进度
+                long now = view.positionAt();
+                Receiver.Stats stats = SuperLyric.receiver().stats();
             }
 
             @Override
             public void onStop(Stop stop) {
-                // 原因：PAUSED / STOPPED / ERROR / PROCESS_DIED / CLEARED
+                // 原因：STOPPED / ERROR / PROCESS_DIED / CLEARED，暂停不触发
             }
         });
 
-        // 冷启动时主动获取
-        LyricView current = SuperLyric.receiver().latest();
+        // 冷启动时主动获取：Active、Ended、Idle、Unavailable
+        SessionSnapshot snapshot = SuperLyric.receiver().latest();
+        if (snapshot instanceof SessionSnapshot.Active active) {
+            LyricView current = active.getView();
+        }
 
         SuperLyric.receiver().unregisterAll();
     }
@@ -98,15 +73,14 @@ public class SuperLyricDemo {
             "Ni Hao Shi Jie"));
         lines.add(new Line("下一句歌词", 900, 2000, null, "Next Line", null));
 
-        // id、title、duration、lines 为必填项，artist 与 album 用空串表示未知
         Lyric doc = new Lyric("song_1001", "歌曲标题", "艺术家名称", "专辑名称", 180_000L, lines);
 
         Publisher.PublishResult result = SuperLyric.publisher().publish(doc);
         if (result != Publisher.PublishResult.OK) {
-            // 处理 SERVICE_UNAVAILABLE、PAYLOAD_TOO_LARGE、REJECTED
+            // SERVICE_UNAVAILABLE、PAYLOAD_TOO_LARGE、REJECTED_*
         }
 
-        // 切歌时再次调用 publish；仅在需要立即清除时调用 clear()
-        // SuperLyric.publisher().clear();
+        // 切歌时再次调用 publish；仅在需要立即清除时调用 clear()，返回是否已送达
+        boolean cleared = SuperLyric.publisher().clear();
     }
 }

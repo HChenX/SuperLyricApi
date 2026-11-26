@@ -4,20 +4,17 @@
 ![stars](https://img.shields.io/github/stars/HChenX/SuperLyricApi?style=flat)
 ![Github repo size](https://img.shields.io/github/repo-size/HChenX/SuperLyricApi)
 [![GitHub release (latest by date)](https://img.shields.io/github/v/release/HChenX/SuperLyricApi)](https://github.com/HChenX/SuperLyricApi/releases)
-[![GitHub Release Date](https://img.shields.io/github/release-date/HChenX/SuperLyricApi)](https://github.com/HChenX/SuperLyricApi/releases)
 ![last commit](https://img.shields.io/github/last-commit/HChenX/SuperLyricApi?style=flat)
-![language](https://img.shields.io/badge/language-kotlin-purple)
-![language](https://img.shields.io/badge/language-java-purple)
 
 <p><b><a href="README-en.md">English</a> | <a href="README.md">简体中文</a></b></p>
-<p>A Binder-based lyric transport API</p>
+<p>A Binder based lyrics transport API</p>
 </div>
 
 ---
 
 ## Overview
 
-SuperLyricApi passes lyric data from a music app to clients over Binder.
+SuperLyricApi moves lyrics from a music app to a client over Binder: publishers call `publish()`, receivers call `register()`.
 
 ## Dependency
 
@@ -33,13 +30,13 @@ dependencyResolutionManagement {
 
 // build.gradle (app module)
 dependencies {
-    implementation 'com.github.HChenX:SuperLyricApi:4.0'
+    implementation 'com.github.HChenX:SuperLyricApi:5.0'
 }
 ```
 
-## Publishing
+The AAR ships its own `consumer-rules.pro`; hosts need no extra rules.
 
-Lightweight: publishing a lyric takes a single `publish()` call, repeated when the track changes.
+## Publisher
 
 Kotlin:
 
@@ -53,14 +50,12 @@ val lines = listOf(
     ),
     Line("Next line", 900, 2000),
 )
-
 val doc = Lyric("song_1001", "Title", "Artist", "Album", 180_000L, lines)
 
 when (SuperLyric.publisher().publish(doc)) {
     Publisher.PublishResult.OK -> Unit
     Publisher.PublishResult.SERVICE_UNAVAILABLE -> Unit
     Publisher.PublishResult.PAYLOAD_TOO_LARGE -> Unit
-    // REJECTED and its reasons: TRACK_MISMATCH, MALFORMED, NOT_REGISTERED, QUOTA
     else -> Unit
 }
 ```
@@ -72,144 +67,147 @@ List<Line> lines = new ArrayList<>();
 lines.add(new Line("Hello world", 0, 900,
         Arrays.asList(new Word("Hello", 0, 400), new Word("world", 400, 900)),
         "你好世界", "Ni Hao Shi Jie"));
-lines.add(new Line("Next line", 900, 2000, null, null, null));
+lines.add(new Line("Next line", 900, 2000, null, "下一句", null));
 
 Lyric doc = new Lyric("song_1001", "Title", "Artist", "Album", 180_000L, lines);
 
 Publisher.PublishResult result = SuperLyric.publisher().publish(doc);
-if (result != Publisher.PublishResult.OK) {
-    // 0 OK / 1 SERVICE_UNAVAILABLE / 2 PAYLOAD_TOO_LARGE / 3..7 rejections
-}
+boolean cleared = SuperLyric.publisher().clear();
 ```
 
-| Field | Requirement | Notes |
+| Field | Required | Notes |
 |---|---|---|
-| `lyricId` | required | track identity used by receiver caches |
-| `title` | required, must not be blank | display and server-side track matching |
-| `artist`, `album` | required arguments, may be empty | an empty string means unknown |
-| `duration` | required, 0 means unknown | the server may fill it in |
-| `lines` with `start` and `end` | required | line timing determines the current line |
-| `words`, `translation`, `phonetic` | optional | omitted values degrade to plain line text |
+| `id` | yes, not blank | track identity used for caching |
+| `title` | yes, not blank | shown to the user and checked by the service |
+| `artist`, `album` | yes, may be empty | empty means unknown |
+| `duration` | yes, 0 means unknown | the service may fill it in |
+| `lines`, each `start`/`end` | yes | lines ordered by `start`, `end` not before `start` |
+| `words` | optional | ordered by `start` |
+| `translation`, `phonetic` | optional | missing means none |
 
-`lyricId`, `duration` and `lines` are validated by the `Lyric` constructor, `title` by `publish()`;
-invalid values raise `IllegalArgumentException`.
+The constructor validates identity, duration, line order and word order and throws `IllegalArgumentException`; `publish()` validates `title`. Publish again on track change; `clear()` reports whether the request reached the service.
 
-Clearing is handled by the system when the playing track changes. Call
-`SuperLyric.publisher().clear()` only when the lyrics must be removed immediately.
-
-## Receiving
-
-Simple: registering takes a single line of code.
+## Receiver
 
 Kotlin:
 
 ```kotlin
-SuperLyric.receiver().register(object : LyricListener {
+val listener = object : LyricListener {
     override fun onLyric(view: LyricView) {
-        val lyric = view.lyric
-        val line = view.line
-        val index = view.index
-        val position = view.position
+        val line = view.line ?: return
+        val position = view.positionAt()
+        val stats = SuperLyric.receiver().stats()
     }
 
     override fun onStop(stop: Stop) {
         val reason = stop.reason
         val publisher = stop.publisher
     }
-})
+}
 
-val current = SuperLyric.receiver().latest()
+SuperLyric.receiver().register(listener)
 
-SuperLyric.receiver().unregisterAll()
+when (val snapshot = SuperLyric.receiver().latest()) {
+    is SessionSnapshot.Active -> snapshot.view
+    is SessionSnapshot.Ended -> snapshot.stop
+    SessionSnapshot.Idle, SessionSnapshot.Unavailable -> Unit
+}
+
+SuperLyric.receiver().unregister(listener)
 ```
 
 Java:
 
 ```java
-SuperLyric.receiver().register(new LyricListener() {
+LyricListener listener = new LyricListener() {
     @Override
     public void onLyric(LyricView view) {
-        Lyric doc = view.getLyric();
         Line line = view.getLine();
-        int index = view.getIndex();
+        long position = view.positionAt();
     }
 
     @Override
     public void onStop(Stop stop) {
-        // stop.getReason() and stop.getPublisher(); pause does not call onStop
+        StopReason reason = stop.getReason();
+        String publisher = stop.getPublisher();
     }
-});
+};
+
+SuperLyric.receiver().register(listener);
+
+SessionSnapshot snapshot = SuperLyric.receiver().latest();
+if (snapshot instanceof SessionSnapshot.Active active) {
+    LyricView current = active.getView();
+}
+
+SuperLyric.receiver().unregister(listener);
 ```
 
-Note:
+- Several receivers may be registered; registering the same listener twice does not duplicate delivery.
+- If a session is playing, `register()` receives a FULL frame immediately; if the last session ended, it receives a STOP frame.
+- `latest()` returns `Active`, `Ended`, `Idle` or `Unavailable` instead of overloading null.
+- `stats()` reports delivered views, dropped frames and the last drop reason.
+- The 3.x channel has no return value, so `register()` reports `RegisterResult.UNCONFIRMED` there.
 
-Multiple receivers can be registered.
+### Threads and callback budget
 
-Callbacks may run on a binder thread or the library worker thread, so do not touch UI directly.
+- Callbacks run on a binder thread and may fire before `register()` returns; do not touch the UI directly.
+- A callback must return within 500ms; three consecutive timeouts make the service drop the subscription, so call `register()` again.
+- `publish()`, `clear()`, `isAvailable()`, `serverApiVersion()` and `latest()` are annotated `@WorkerThread`.
+- `latest()` makes the service re-encode a full frame; do not poll it and do not call it from a callback.
 
-If a session is playing at registration time, one full state frame arrives immediately; otherwise
-nothing is pushed.
+### Position
 
-`latest()` pulls the terminal state of the most recent session. `lastStop()` pulls the last stop event; a new lyric clears it.
-
-`position` is a snapshot taken when the update was pushed. For continuous updates, extrapolate
-locally with `SystemClock.elapsedRealtime()` and `speed`.
+`position` is a snapshot taken at `capturedAtMs`; `positionAt()` extrapolates it with a monotonic clock and falls back to the snapshot when the timestamp is unknown or playback is frozen.
 
 ## API
 
-| Type | Description |
+| Type | Purpose |
 |---|---|
-| `SuperLyric` | Entry point: `isAvailable()`, `serverApiVersion()`, `publisher()`, `receiver()` |
+| `SuperLyric` | entry: `isAvailable()`, `serverApiVersion()`, `publisher()`, `receiver()` |
 | `Publisher` | `publish(Lyric)`, `clear()` |
-| `Receiver` | `register(LyricListener)`, `unregister(listener)`, `unregisterAll()`, `latest()`, `lastStop()` |
+| `Receiver` | `register()`, `unregister()`, `unregisterAll()`, `isRegistered()`, `latest()`, `stats()` |
+| `SessionSnapshot` | `Active`, `Ended`, `Idle`, `Unavailable` |
 | `LyricListener` | `onLyric(LyricView)`, `onStop(Stop)` |
-| `LyricView` | Merged view: document, current line, position, speed, playback state, publisher |
-| `Lyric`, `Line`, `Word` | Read-only lyric models |
-| `State`, `Stop` | State and stop events produced by the system |
-| `PublishResult`, `RegisterResult` | Call results |
+| `LyricView` | document, current line, position snapshot, speed, playback state, publisher, `positionAt()` |
+| `Lyric`, `Line`, `Word` | read only lyric model |
+| `Stop`, `StopReason`, `PlaybackState` | stop events and playback state |
+| `PublishResult`, `RegisterResult`, `UnregisterResult`, `Stats` | call results and counters |
+
+Hosts only need the types above. `wire.*`, `model.State`, `legacy.*` and the AIDL interfaces are service side SPI and marked `@RestrictTo`.
+
+## Shrinking
+
+The codec is hand written and does not use annotations or reflection, so hosts need no keep rules. The shipped rules pin three things only: enum constant names (part of the wire format), 3.x Parcelable class names (written into parcels) and public entry names.
 
 ## Compatibility
 
-4.0 and 3.x interoperate on the wire; the source API is not compatible.
+5.0 and 4.0 share the same wire format, still `FORMAT 1`; the only difference is the snapshot time field added to `State`, which older peers skip as an unknown field.
 
-Each generation has its own service name (`super_lyric.v4` and `super_lyric`), and either side can
-be mixed:
-
-| Client | Server | Result |
+| Client | Service | Result |
 |---|---|---|
-| 4.0 | 4.0 | full feature set |
-| 4.0 | 3.x | payloads are converted to and from 3.x format; state is null (unknown), publisher comes from the 3.x callback |
-| 3.x | 4.0 | the server emits 3.x payloads |
-| 3.x | 3.x | unchanged |
+| 5.0 | 5.0 | full feature set |
+| 5.0 | 4.0 | full feature set, `capturedAtMs` is 0 and `positionAt()` falls back |
+| 4.0 | 5.0 | the 4.0 client skips the new field |
+| 5.0 | 3.x | publishing is projected to 3.x, receiving is lifted back, `RegisterResult` is `UNCONFIRMED` |
 
-The client tells generations apart by service name: `super_lyric.v4` means 4.x. Within a
-generation, use `SuperLyric.serverApiVersion()`; it returns 0 for 3.x or an unavailable service.
+`serverApiVersion()` returns 0 for a 3.x service, an unavailable service or a denied caller.
 
-## Adding a Field
+## Extending fields
 
-The steps below are for maintaining the library. The `Wire` annotation is internal; consumers
-cannot and should not add fields to the models.
+1. Pick an unused field number in the matching codec and add `write` and `read`; numbers only grow and are never reused.
+2. Update `FULL_FRAME_HEX` in `WireFixtureTest`; `STOP_FRAME_HEX` must not change and serves as a control.
+3. New enum values also need `EnumNamesTest`, because constant names are part of the protocol.
+4. A frame is capped at 512KB; beyond that `encode()` throws `FrameTooLargeException` and `publish()` returns `PAYLOAD_TOO_LARGE`.
 
-Add a field annotated with `@Wire` to a model class. The codec, AIDL and compatibility layer need
-no changes.
-
-```kotlin
-@field:Wire(7)
-var romanization: String? = null
-    private set
-```
-
-Field ids are unique within a class, may only be added, and are never changed or reused. When
-adding an id, update `api/src/test/resources/wire-ids.txt`; `SchemaIdTest` verifies the snapshot.
-
-## Build and Test
+## Build and test
 
 ```bash
 ./gradlew :api:test
-./gradlew :api:assembleRelease :app:assembleDebug
+./gradlew :api:assembleRelease :app:assembleRelease
 ```
 
-The AAR ships its own `consumer-rules.pro`; no manual ProGuard rules are required.
+CI covers unit tests, lint, a shrunk build and the ABI snapshot.
 
 ## Related
 

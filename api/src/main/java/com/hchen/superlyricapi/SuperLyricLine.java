@@ -3,7 +3,7 @@
  *
  * SuperLyricApi is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Lesser General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
+ * the Free Software Foundation, either version 2.1 of the License, or
  * (at your option) any later version.
  *
  * Copyright (C) 2025–2026 HChenX
@@ -15,6 +15,7 @@ import android.os.Parcelable;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.RestrictTo;
 
 import java.util.Arrays;
 import java.util.Objects;
@@ -28,6 +29,7 @@ import java.util.Optional;
  * {@link com.hchen.superlyricapi.model.Line}。parcel 布局已冻结。
  */
 @Deprecated(since = "4.0")
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class SuperLyricLine implements Parcelable {
     /**
      * 当前行文本
@@ -141,8 +143,7 @@ public class SuperLyricLine implements Parcelable {
         return endTime;
     }
 
-    @Deprecated(since = "3.2")
-    public long getDelay() {
+    long getDelay() {
         if (delay != 0L) {
             return delay;
         }
@@ -191,7 +192,7 @@ public class SuperLyricLine implements Parcelable {
      * 将当前行的翻译文本包装为独立的 {@link SuperLyricLine}
      */
     @Nullable
-    public SuperLyricLine getTranslationLine() {
+    SuperLyricLine getTranslationLine() {
         return translation != null ? new SuperLyricLine(translation, startTime, endTime) : null;
     }
 
@@ -199,7 +200,7 @@ public class SuperLyricLine implements Parcelable {
      * 把当前行的次要歌词包装为独立的 {@link SuperLyricLine}
      */
     @Nullable
-    public SuperLyricLine getSecondaryLine() {
+    SuperLyricLine getSecondaryLine() {
         return secondary != null ? new SuperLyricLine(secondary, startTime, endTime) : null;
     }
 

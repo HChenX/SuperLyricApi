@@ -3,7 +3,7 @@
  *
  * SuperLyricApi is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Lesser General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
+ * the Free Software Foundation, either version 2.1 of the License, or
  * (at your option) any later version.
  *
  * Copyright (C) 2025–2026 HChenX
@@ -49,6 +49,7 @@ public class PublicSurfaceTest {
         ROOT_PACKAGE + ".Receiver",
         ROOT_PACKAGE + ".LyricListener",
         ROOT_PACKAGE + ".LyricView",
+        ROOT_PACKAGE + ".SessionSnapshot",
         // 3.x 数据模型，服务端使用
         ROOT_PACKAGE + ".SuperLyricData",
         ROOT_PACKAGE + ".SuperLyricLine",
@@ -63,8 +64,8 @@ public class PublicSurfaceTest {
         ROOT_PACKAGE + ".model.StopReason",
         // 线上格式，服务端使用
         ROOT_PACKAGE + ".wire.Frame",
-        ROOT_PACKAGE + ".wire.WireFormatException",
-        ROOT_PACKAGE + ".legacy.LegacyV37"
+        ROOT_PACKAGE + ".wire.FrameTooLargeException",
+        ROOT_PACKAGE + ".wire.WireFormatException"
     );
 
     @Test

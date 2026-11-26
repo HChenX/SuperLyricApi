@@ -3,7 +3,7 @@
  *
  * SuperLyricApi is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Lesser General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
+ * the Free Software Foundation, either version 2.1 of the License, or
  * (at your option) any later version.
  *
  * Copyright (C) 2025–2026 HChenX
@@ -50,18 +50,9 @@ internal class LegacyTransport(private val manager: ISuperLyricManager) : Transp
     }
 
     override fun register(sink: FrameSink): Int {
-        val stub = object : ISuperLyricReceiver.Stub() {
-            override fun onLyric(publisher: String?, data: SuperLyricData?) {
-                LegacyV37.lift(data, publisher)?.let(sink::onFrame)
-            }
-
-            override fun onStop(publisher: String?, data: SuperLyricData?) {
-                sink.onFrame(Frame.stop(Stop(data?.lyricId, StopReason.STOPPED, publisher)))
-            }
-        }
-        receiver = stub
+        val stub = receiver ?: createReceiver(sink).also { receiver = it }
         manager.registerReceiver(stub)
-        return Receiver.RegisterResult.OK.code
+        return Receiver.RegisterResult.UNCONFIRMED.code
     }
 
     override fun unregister() {
@@ -72,7 +63,21 @@ internal class LegacyTransport(private val manager: ISuperLyricManager) : Transp
 
     override fun latest(): Frame? = LegacyV37.lift(manager.latestLyric, null)
 
+    override fun available(): Boolean = true
+
     override fun apiVersion(): Int = 0
+
+    private fun createReceiver(sink: FrameSink): ISuperLyricReceiver.Stub =
+        object : ISuperLyricReceiver.Stub() {
+            override fun onLyric(publisher: String?, data: SuperLyricData?) {
+                val frame = LegacyV37.lift(data, publisher)
+                if (frame == null) sink.onDrop(Receiver.DropReason.MALFORMED) else sink.onFrame(frame)
+            }
+
+            override fun onStop(publisher: String?, data: SuperLyricData?) {
+                sink.onFrame(Frame.stop(Stop(data?.lyricId, StopReason.STOPPED, publisher)))
+            }
+        }
 
     private fun ensurePublisher() {
         if (publisherRegistered) return

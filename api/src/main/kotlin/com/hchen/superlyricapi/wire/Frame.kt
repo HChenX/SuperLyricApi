@@ -3,20 +3,22 @@
  *
  * SuperLyricApi is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Lesser General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
+ * the Free Software Foundation, either version 2.1 of the License, or
  * (at your option) any later version.
  *
  * Copyright (C) 2025–2026 HChenX
  */
 package com.hchen.superlyricapi.wire
 
+import androidx.annotation.RestrictTo
 import com.hchen.superlyricapi.model.Lyric
 import com.hchen.superlyricapi.model.State
 import com.hchen.superlyricapi.model.Stop
 
 /**
- * 线上单帧数据。帧头为 MAGIC 与 FORMAT，其后是 TLV Struct；单帧上限 [MAX_SIZE]。
+ * 线上单帧数据，帧头为 MAGIC 与 FORMAT，其后是结构体，单帧上限 [MAX_SIZE]。
  */
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 class Frame private constructor() {
     enum class Kind {
         /** 全量歌词文档，可附带当前状态 */
@@ -29,48 +31,45 @@ class Frame private constructor() {
         STOP,
     }
 
-    @field:Wire(1)
     var kind: Kind? = null
         private set
 
-    @field:Wire(2)
     var doc: Lyric? = null
         private set
 
-    @field:Wire(3)
     var state: State? = null
         private set
 
-    @field:Wire(4)
     var stop: Stop? = null
         private set
 
     /**
      * 发布方包名，由服务端填写；STOP 帧取自 [Stop.publisher]。
      */
-    @field:Wire(5)
     var publisher: String? = null
         private set
 
     /**
-     * @throws IllegalStateException 编码结果超过 [MAX_SIZE]
+     * 编码为线上字节。
+     *
+     * @throws FrameTooLargeException 编码结果超过 [MAX_SIZE]
      */
     fun encode(): ByteArray {
-        val writer = WireWriter(1024)
+        val writer = WireWriter(1024, MAX_SIZE)
         writer.writeInt(MAGIC)
         writer.writeInt(FORMAT)
-        WireCodec.writeStruct(writer, this)
-        val bytes = writer.toByteArray()
-        check(bytes.size <= MAX_SIZE) { "Frame exceeds MAX_SIZE: ${bytes.size}" }
-        return bytes
+        FrameCodec.write(writer, this)
+        return writer.toByteArray()
     }
 
     override fun toString(): String =
-        "Frame{${kind}, publisher=${publisher}, doc=${doc?.id}, state=${state?.index}}"
+        "Frame{${kind}, publisher=$publisher, doc=${doc?.id}, state=${state?.index}}"
 
     companion object {
         /**
          * 单帧最大字节数，入站与出站一致。
+         *
+         * binder 单次事务约 1MB，且帧会逐个订阅者复制，因此上限取 512KB。
          */
         const val MAX_SIZE: Int = 512 * 1024
 
@@ -104,54 +103,50 @@ class Frame private constructor() {
         }
 
         /**
-         * 解析一帧数据，并校验 kind 与 payload 匹配。
+         * 解析一帧数据，并校验 kind 与载荷匹配。
          *
          * @param data 完整帧字节
          * @return 解析结果
-         * @throws WireFormatException 帧头不匹配、数据损坏或 payload 缺失
+         * @throws WireFormatException 帧头不匹配、数据损坏或载荷缺失
          */
         @JvmStatic
         fun decode(data: ByteArray): Frame {
-            if (data.size > MAX_SIZE) {
-                throw WireFormatException("Frame exceeds MAX_SIZE: ${data.size}")
-            }
-            if (data.size < HEADER_SIZE) {
-                throw WireFormatException("Frame too short: ${data.size}")
-            }
+            if (data.size > MAX_SIZE) throw WireFormatException("Frame exceeds MAX_SIZE: ${data.size}")
+            if (data.size < HEADER_SIZE) throw WireFormatException("Frame too short: ${data.size}")
 
             val reader = WireReader(data)
             val magic = reader.readInt()
-            if (magic != MAGIC) {
-                throw WireFormatException("Bad magic: 0x${Integer.toHexString(magic)}")
-            }
+            if (magic != MAGIC) throw WireFormatException("Bad magic: 0x${Integer.toHexString(magic)}")
 
             val format = reader.readInt()
-            if (format != FORMAT) {
-                throw WireFormatException("Unsupported format ${format}, expected $FORMAT")
-            }
+            if (format != FORMAT) throw WireFormatException("Unsupported format $format, expected $FORMAT")
 
             val frame = try {
-                WireCodec.readStruct(reader, Frame::class.java)
+                FrameCodec.read(reader)
             } catch (e: WireFormatException) {
                 throw e
             } catch (e: RuntimeException) {
                 throw WireFormatException("Malformed frame: ${e.message}", e)
             }
 
-            // 已知类型缺 payload 是错误；kind 为 null 表示本端不认识的帧类型，交由调用方跳过
+            // 已知类型缺载荷是错误，kind 为 null 表示本端不认识的帧类型，交由调用方跳过
             when (frame.kind) {
-                Kind.FULL -> if (frame.doc == null) {
-                    throw WireFormatException("FULL frame without doc")
-                }
-                Kind.STATE -> if (frame.state == null) {
-                    throw WireFormatException("STATE frame without state")
-                }
-                Kind.STOP -> if (frame.stop == null) {
-                    throw WireFormatException("STOP frame without stop")
-                }
+                Kind.FULL -> if (frame.doc == null) throw WireFormatException("FULL frame without doc")
+                Kind.STATE -> if (frame.state == null) throw WireFormatException("STATE frame without state")
+                Kind.STOP -> if (frame.stop == null) throw WireFormatException("STOP frame without stop")
                 null -> Unit
             }
             return frame
         }
+
+        /** 由解码器构造帧，调用方负责校验载荷。 */
+        internal fun of(kind: Kind?, doc: Lyric?, state: State?, stop: Stop?, publisher: String?): Frame =
+            Frame().apply {
+                this.kind = kind
+                this.doc = doc
+                this.state = state
+                this.stop = stop
+                this.publisher = publisher
+            }
     }
 }

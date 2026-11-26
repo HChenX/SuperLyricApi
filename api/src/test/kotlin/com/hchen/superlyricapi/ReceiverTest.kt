@@ -3,7 +3,7 @@
  *
  * SuperLyricApi is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Lesser General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
+ * the Free Software Foundation, either version 2.1 of the License, or
  * (at your option) any later version.
  *
  * Copyright (C) 2025–2026 HChenX
@@ -33,13 +33,17 @@ class ReceiverTest {
 
     private class Fake : Transport {
         var sink: FrameSink? = null
-        var registerCode: Int = 0
+        var registerCode = 0
+        var registerCalls = 0
+        var unregisterCalls = 0
+        var latestFrame: Frame? = null
 
         override fun publish(lyric: Lyric): Int = 0
 
         override fun clear() = Unit
 
         override fun register(sink: FrameSink): Int {
+            registerCalls++
             if (registerCode != 0) return registerCode
 
             this.sink = sink
@@ -47,15 +51,22 @@ class ReceiverTest {
         }
 
         override fun unregister() {
+            unregisterCalls++
             sink = null
         }
 
-        override fun latest(): Frame? = null
+        override fun latest(): Frame? = latestFrame
+
+        override fun available(): Boolean = true
 
         override fun apiVersion(): Int = 40
 
         fun emit(frame: Frame) {
             sink?.onFrame(frame)
+        }
+
+        fun drop(reason: Receiver.DropReason) {
+            sink?.onDrop(reason)
         }
     }
 
@@ -97,7 +108,7 @@ class ReceiverTest {
     )
 
     private fun fullFrame(publisher: String? = "com.example.music"): Frame =
-        Frame.full(lyric(), State("t", 1, 1500L, 1f, PlaybackState.PLAYING), publisher)
+        Frame.full(lyric(), State("t", 1, 1500L, 1f, PlaybackState.PLAYING, 0L), publisher)
 
     @Test
     fun multipleListenersReceiveTheSameView() {
@@ -122,9 +133,7 @@ class ReceiverTest {
         receiver.register(first)
         receiver.register(second)
 
-        assertTrue(receiver.isRegistered(first))
-        receiver.unregister(first)
-
+        assertEquals(Receiver.UnregisterResult.REMOVED, receiver.unregister(first))
         assertFalse(receiver.isRegistered(first))
         assertTrue(receiver.isRegistered(second))
 
@@ -135,19 +144,64 @@ class ReceiverTest {
     }
 
     @Test
-    fun lastStopIsRememberedAndClearedByNewLyric() {
+    fun unregisterLastListenerDisconnects() {
         val listener = Recording()
         receiver.register(listener)
 
-        assertNull(receiver.lastStop())
+        assertEquals(Receiver.UnregisterResult.DISCONNECTED, receiver.unregister(listener))
+        assertEquals(1, fake.unregisterCalls)
+    }
 
-        fake.emit(Frame.stop(Stop("t", StopReason.CLEARED, "com.example.music")))
-        assertEquals(StopReason.CLEARED, receiver.lastStop()?.reason)
-        assertEquals("com.example.music", receiver.lastStop()?.publisher)
-        assertEquals("com.example.music", listener.stops.last().publisher)
+    @Test
+    fun unregisterUnknownListenerIsReported() {
+        assertEquals(Receiver.UnregisterResult.NOT_REGISTERED, receiver.unregister(Recording()))
+    }
+
+    @Test
+    fun latestReturnsActiveSnapshot() {
+        fake.latestFrame = fullFrame()
+
+        val snapshot = receiver.latest()
+
+        assertTrue(snapshot is SessionSnapshot.Active)
+        assertEquals("b", (snapshot as SessionSnapshot.Active).view.line?.text)
+    }
+
+    @Test
+    fun latestReturnsEndedSnapshot() {
+        fake.latestFrame = Frame.stop(Stop("t", StopReason.CLEARED, "com.example.music"))
+
+        val snapshot = receiver.latest()
+
+        assertTrue(snapshot is SessionSnapshot.Ended)
+        assertEquals(StopReason.CLEARED, (snapshot as SessionSnapshot.Ended).stop.reason)
+    }
+
+    @Test
+    fun latestReturnsIdleWithoutSession() {
+        fake.latestFrame = null
+
+        assertEquals(SessionSnapshot.Idle, receiver.latest())
+    }
+
+    @Test
+    fun latestReturnsUnavailableWithoutService() {
+        BinderHub.injectForTest(null)
+
+        assertEquals(SessionSnapshot.Unavailable, receiver.latest())
+    }
+
+    @Test
+    fun registerRearmsTheExistingSubscription() {
+        val listener = Recording()
+        receiver.register(listener)
+        receiver.register(listener)
+
+        assertEquals(2, fake.registerCalls)
+        assertEquals(0, fake.unregisterCalls)
 
         fake.emit(fullFrame())
-        assertNull(receiver.lastStop())
+        assertEquals(1, listener.views.size)
     }
 
     @Test
@@ -156,8 +210,50 @@ class ReceiverTest {
         val listener = Recording()
 
         assertEquals(Receiver.RegisterResult.REJECTED_QUOTA, receiver.register(listener))
-
         assertFalse("a rejected listener must not stay registered", receiver.isRegistered(listener))
+    }
+
+    @Test
+    fun unconfirmedRegistrationIsKept() {
+        fake.registerCode = 4
+        val listener = Recording()
+
+        assertEquals(Receiver.RegisterResult.UNCONFIRMED, receiver.register(listener))
+        assertTrue(receiver.isRegistered(listener))
+    }
+
+    @Test
+    fun statsCountDeliveriesAndDrops() {
+        val listener = Recording()
+        receiver.register(listener)
+
+        assertEquals(Receiver.Stats(0, 0, null), receiver.stats())
+
+        fake.emit(fullFrame())
+        fake.drop(Receiver.DropReason.MALFORMED)
+
+        assertEquals(Receiver.Stats(1, 1, Receiver.DropReason.MALFORMED), receiver.stats())
+    }
+
+    @Test
+    fun stopFrameClearsTheSession() {
+        val listener = Recording()
+        receiver.register(listener)
+        fake.emit(fullFrame())
+
+        fake.emit(Frame.stop(Stop("t", StopReason.CLEARED, "com.example.music")))
+
+        assertEquals(1, listener.stops.size)
+        assertEquals(1, listener.views.size)
+        assertNull(receiver.stats().lastDrop)
+    }
+
+    @Test
+    fun isAvailableFollowsTheTransport() {
+        assertTrue(SuperLyric.isAvailable())
+
+        BinderHub.injectForTest(null)
+        assertFalse(SuperLyric.isAvailable())
     }
 
     @Test

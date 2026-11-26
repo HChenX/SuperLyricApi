@@ -3,7 +3,7 @@
  *
  * SuperLyricApi is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Lesser General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
+ * the Free Software Foundation, either version 2.1 of the License, or
  * (at your option) any later version.
  *
  * Copyright (C) 2025–2026 HChenX
@@ -14,6 +14,7 @@ import android.os.Parcel;
 import android.os.Parcelable;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.RestrictTo;
 
 import java.util.Objects;
 import java.util.Optional;
@@ -26,6 +27,7 @@ import java.util.Optional;
  * {@link com.hchen.superlyricapi.model.Word}。parcel 布局已冻结。
  */
 @Deprecated(since = "4.0")
+@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class SuperLyricWord implements Parcelable {
     /**
      * 单词文本。
@@ -70,8 +72,7 @@ public class SuperLyricWord implements Parcelable {
         return word;
     }
 
-    @Deprecated(since = "2.7")
-    public long getDelay() {
+    long getDelay() {
         if (delay != 0L) {
             return delay;
         }

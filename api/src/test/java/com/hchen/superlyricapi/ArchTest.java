@@ -3,7 +3,7 @@
  *
  * SuperLyricApi is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Lesser General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
+ * the Free Software Foundation, either version 2.1 of the License, or
  * (at your option) any later version.
  *
  * Copyright (C) 2025–2026 HChenX
@@ -68,6 +68,21 @@ public class ArchTest {
             }
         }
         assertTrue("only LegacyTransport may reference the 3.x interface: " + offenders, offenders.isEmpty());
+    }
+
+    @Test
+    public void shippedCodeDoesNotUseReflection() throws IOException {
+        assumeTrue(KOTLIN_MAIN.isDirectory());
+        List<String> offenders = new ArrayList<>();
+        for (File root : new File[]{JAVA_MAIN, KOTLIN_MAIN}) {
+            for (File file : sourceFiles(root)) {
+                String source = read(file);
+                if (source.contains("java.lang.reflect") || source.contains("Class.forName")) {
+                    offenders.add(file.getName());
+                }
+            }
+        }
+        assertTrue("reflection must stay out of the shipped code: " + offenders, offenders.isEmpty());
     }
 
     private static void assertNoText(File dir, String needle) throws IOException {

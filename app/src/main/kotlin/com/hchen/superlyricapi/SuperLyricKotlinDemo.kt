@@ -3,7 +3,7 @@
  *
  * SuperLyricApi is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Lesser General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
+ * the Free Software Foundation, either version 2.1 of the License, or
  * (at your option) any later version.
  *
  * Copyright (C) 2025–2026 HChenX
@@ -26,19 +26,11 @@ object SuperLyricKotlinDemo {
     fun receiverDemo() {
         SuperLyric.receiver().register(object : LyricListener {
             override fun onLyric(view: LyricView) {
-                val lyric = view.lyric
-                val line = view.line
-                val index = view.index
-                val position = view.position
-                val speed = view.speed
-                val state = view.state
+                val line = view.line ?: return
+                line.words?.forEach { word -> word.text }
 
-                line?.words?.forEach { word ->
-                    val text = word.text
-                }
-
-                val played = view.played
-                val upcoming = view.upcoming
+                val position = view.positionAt()
+                val stats = SuperLyric.receiver().stats()
             }
 
             override fun onStop(stop: Stop) {
@@ -47,7 +39,11 @@ object SuperLyricKotlinDemo {
             }
         })
 
-        val current = SuperLyric.receiver().latest()
+        when (val snapshot = SuperLyric.receiver().latest()) {
+            is SessionSnapshot.Active -> snapshot.view.line
+            is SessionSnapshot.Ended -> snapshot.stop.reason
+            SessionSnapshot.Idle, SessionSnapshot.Unavailable -> Unit
+        }
 
         SuperLyric.receiver().unregisterAll()
     }
@@ -56,9 +52,7 @@ object SuperLyricKotlinDemo {
      * 发布端示例。
      */
     fun publisherDemo() {
-        if (!SuperLyric.isAvailable()) {
-            return
-        }
+        if (!SuperLyric.isAvailable()) return
 
         val lines = listOf(
             Line(
@@ -75,8 +69,9 @@ object SuperLyricKotlinDemo {
             Publisher.PublishResult.OK -> Unit
             Publisher.PublishResult.SERVICE_UNAVAILABLE -> Unit
             Publisher.PublishResult.PAYLOAD_TOO_LARGE -> Unit
-            // REJECTED 及其细分原因：REJECTED_TRACK_MISMATCH、REJECTED_MALFORMED 等
             else -> Unit
         }
+
+        val cleared = SuperLyric.publisher().clear()
     }
 }

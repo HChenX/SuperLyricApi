@@ -5,6 +5,9 @@ plugins {
     id 'maven-publish'
 }
 
+def apiVersionName = property('superlyricapi.versionName')
+def apiVersionCode = property('superlyricapi.versionCode').toInteger()
+
 kotlin {
     compilerOptions {
         jvmTarget = JvmTarget.JVM_21
@@ -12,41 +15,38 @@ kotlin {
     }
 }
 
-def defVersionName = '4.0'
-def defVersionCode = 40
-
 android {
-    namespace 'com.hchen.superlyricapi'
+    namespace = 'com.hchen.superlyricapi'
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        minSdk 26
-        targetSdk 37
+        minSdk = 26
+        targetSdk = 37
 
         consumerProguardFiles 'consumer-rules.pro'
         aarMetadata {
             minCompileSdk = 26
         }
 
-        buildConfigField("int", "API_VERSION", "$defVersionCode")
+        buildConfigField("int", "API_VERSION", "$apiVersionCode")
         manifestPlaceholders = [
-                superlyricapi_version_name: defVersionName,
-                superlyricapi_version_code: defVersionCode
+                superlyricapi_version_name: apiVersionName,
+                superlyricapi_version_code: apiVersionCode
         ]
     }
 
     buildTypes {
         release {
-            minifyEnabled false
+            minifyEnabled = false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_21
-        targetCompatibility JavaVersion.VERSION_21
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
     }
 
     testOptions {
@@ -62,53 +62,48 @@ android {
     }
 
     buildFeatures {
-        buildConfig true
-        aidl true
-    }
-
-    // AIDL 会为 parcelable 声明生成一个同名的空文件，与手写类一起进入源码包时冲突。
-    // 在编译全部完成之后、打包源码之前删除它。
-    tasks.register("RemoveSuperLyricData") {
-        mustRunAfter tasks.matching {
-            it.name.contains("compileReleaseAidl") ||
-                it.name.contains("compileReleaseKotlin") ||
-                it.name.contains("compileReleaseJavaWithJavac")
-        }
-        doLast {
-            def buildDir = "${project.buildDir}/generated/aidl_source_output_dir"
-            fileTree(dir: buildDir, includes: ['**/SuperLyricData.java']).each { file ->
-                if (file.exists()) {
-                    file.delete()
-                    println("Remove File: ${file}")
-                }
-            }
-        }
-    }
-
-    tasks.matching { it.name == 'sourceReleaseJar' }.configureEach {
-        dependsOn 'RemoveSuperLyricData'
+        buildConfig = true
+        aidl = true
     }
 }
 
 dependencies {
     compileOnly project(':hidden-api')
-    implementation libs.annotation
-
+    api libs.annotation
     testImplementation libs.junit
 }
 
 afterEvaluate {
     publishing {
         publications {
-            // Creates a Maven publication called "release".
             release(MavenPublication) {
                 from components.release
                 groupId = 'com.github.HChenX'
                 artifactId = 'SuperLyricApi'
-                version = defVersionName
+                version = apiVersionName
 
                 pom {
-                    packaging = "aar"
+                    name = 'SuperLyricApi'
+                    description = '基于 Binder 的歌词传输 API'
+                    url = 'https://github.com/HChenX/SuperLyricApi'
+                    packaging = 'aar'
+                    licenses {
+                        license {
+                            name = 'GNU Lesser General Public License v2.1 or later'
+                            url = 'https://www.gnu.org/licenses/lgpl-2.1.txt'
+                        }
+                    }
+                    developers {
+                        developer {
+                            id = 'HChenX'
+                            name = '焕晨HChen'
+                        }
+                    }
+                    scm {
+                        connection = 'scm:git:https://github.com/HChenX/SuperLyricApi.git'
+                        developerConnection = 'scm:git:ssh://git@github.com/HChenX/SuperLyricApi.git'
+                        url = 'https://github.com/HChenX/SuperLyricApi'
+                    }
                 }
             }
         }

@@ -3,29 +3,30 @@ plugins {
 }
 
 android {
-    namespace 'com.hchen.superlyricapi.sample'
+    namespace = 'com.hchen.superlyricapi.sample'
     compileSdk {
         version = release(36)
     }
 
     defaultConfig {
-        applicationId "com.hchen.superlyricapi.sample"
-        minSdk 26
-        targetSdk 36
-        versionCode 1
-        versionName "1.0"
+        applicationId = "com.hchen.superlyricapi.sample"
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 1
+        versionName = "1.0"
     }
 
     buildTypes {
         release {
-            minifyEnabled false
+            minifyEnabled = true
+            shrinkResources = true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_21
-        targetCompatibility JavaVersion.VERSION_21
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
     }
 }
 

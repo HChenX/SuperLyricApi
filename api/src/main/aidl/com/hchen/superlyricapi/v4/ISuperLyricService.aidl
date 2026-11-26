@@ -3,7 +3,7 @@
  *
  * SuperLyricApi is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Lesser General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
+ * the Free Software Foundation, either version 2.1 of the License, or
  * (at your option) any later version.
  *
  * Copyright (C) 2025–2026 HChenX
@@ -45,8 +45,7 @@ interface ISuperLyricService {
     /**
      * 注册帧监听器。
      *
-     * 若注册时存在在播会话，立即推送一次 FULL；否则不推送任何帧，
-     * 客户端可调用 latest 主动拉取，或等待下一次状态变化。
+     * 若注册时存在在播会话，立即推送一次 FULL；最近一次会话已结束则推送一次 STOP。
      *
      * @param listener 监听器
      * @return RegisterResult 的 int 值

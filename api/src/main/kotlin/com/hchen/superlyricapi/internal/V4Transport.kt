@@ -3,7 +3,7 @@
  *
  * SuperLyricApi is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Lesser General Public License as published by
- * the Free Software Foundation, either version 3 of the License, or
+ * the Free Software Foundation, either version 2.1 of the License, or
  * (at your option) any later version.
  *
  * Copyright (C) 2025–2026 HChenX
@@ -14,10 +14,13 @@ import android.os.IBinder
 import android.os.RemoteException
 import android.util.Log
 import com.hchen.superlyricapi.Publisher
+import com.hchen.superlyricapi.Receiver
 import com.hchen.superlyricapi.model.Lyric
 import com.hchen.superlyricapi.v4.ILyricFrameListener
 import com.hchen.superlyricapi.v4.ISuperLyricService
 import com.hchen.superlyricapi.wire.Frame
+import com.hchen.superlyricapi.wire.FrameTooLargeException
+import com.hchen.superlyricapi.wire.WireFormatException
 
 /**
  * 4.0 服务端的传输实现。
@@ -26,10 +29,14 @@ internal class V4Transport(private val service: ISuperLyricService) : Transport 
     private var listener: ILyricFrameListener.Stub? = null
     private var warnedUnknownKind = false
 
+    @Volatile
+    private var version = -1
+
+    @Synchronized
     override fun publish(lyric: Lyric): Int {
         val frame = try {
             Frame.full(lyric, null).encode()
-        } catch (e: IllegalStateException) {
+        } catch (e: FrameTooLargeException) {
             Log.e(TAG, "Frame too large: ${e.message}")
             return Publisher.PublishResult.PAYLOAD_TOO_LARGE.code
         }
@@ -40,27 +47,13 @@ internal class V4Transport(private val service: ISuperLyricService) : Transport 
         service.clear()
     }
 
+    @Synchronized
     override fun register(sink: FrameSink): Int {
-        val stub = object : ILyricFrameListener.Stub() {
-            override fun onFrame(frame: ByteArray) {
-                val decoded = try {
-                    Frame.decode(frame)
-                } catch (t: Throwable) {
-                    Log.w(TAG, "Dropping malformed frame: ${t.message}")
-                    return
-                }
-
-                if (decoded.kind == null) {
-                    warnUnknownKind(frame)
-                    return
-                }
-                sink.onFrame(decoded)
-            }
-        }
-        listener = stub
+        val stub = listener ?: FrameListener(sink).also { listener = it }
         return service.registerListener(stub)
     }
 
+    @Synchronized
     override fun unregister() {
         val stub = listener ?: return
         service.unregisterListener(stub)
@@ -68,6 +61,19 @@ internal class V4Transport(private val service: ISuperLyricService) : Transport 
     }
 
     override fun latest(): Frame? = service.latest()?.let(Frame::decode)
+
+    override fun available(): Boolean = apiVersion() > 0
+
+    override fun apiVersion(): Int {
+        val cached = version
+        if (cached >= 0) return cached
+
+        return try {
+            service.apiVersion.also { version = it }
+        } catch (_: RemoteException) {
+            0
+        }
+    }
 
     /**
      * 记录未知帧类型，只记录一次。
@@ -89,10 +95,23 @@ internal class V4Transport(private val service: ISuperLyricService) : Transport 
         return builder.toString()
     }
 
-    override fun apiVersion(): Int = try {
-        service.apiVersion
-    } catch (e: RemoteException) {
-        0
+    private inner class FrameListener(private val sink: FrameSink) : ILyricFrameListener.Stub() {
+        override fun onFrame(frame: ByteArray) {
+            val decoded = try {
+                Frame.decode(frame)
+            } catch (e: WireFormatException) {
+                Log.w(TAG, "Dropping malformed frame: ${e.message}")
+                sink.onDrop(Receiver.DropReason.MALFORMED)
+                return
+            }
+
+            if (decoded.kind == null) {
+                warnUnknownKind(frame)
+                sink.onDrop(Receiver.DropReason.UNKNOWN_KIND)
+                return
+            }
+            sink.onFrame(decoded)
+        }
     }
 
     companion object {
