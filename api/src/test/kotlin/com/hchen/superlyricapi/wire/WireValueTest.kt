@@ -10,6 +10,8 @@
  */
 package com.hchen.superlyricapi.wire
 
+import com.hchen.superlyricapi.model.Word
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -51,6 +53,64 @@ class WireValueTest {
 
         assertThrows(WireFormatException::class.java) {
             reader.readStructFields { _, _ -> }
+        }
+    }
+
+    @Test
+    fun fieldOverrunningItsLengthIsRejected() {
+        val writer = WireWriter()
+        writer.writeInt(1)
+        writer.writeInt(1)
+        writer.writeByte(WireTag.STR)
+        writer.writeInt(2)
+        writer.writeString("abc")
+        val reader = WireReader(writer.toByteArray())
+
+        assertThrows(WireFormatException::class.java) {
+            reader.readStructFields { _, tag -> stringValue(tag) }
+        }
+    }
+
+    @Test
+    fun fieldPaddingIsSkipped() {
+        val writer = WireWriter()
+        writer.writeInt(2)
+        writer.writeInt(1)
+        writer.writeByte(WireTag.STR)
+        writer.writeInt(8)
+        writer.writeString("abc")
+        writer.writeRaw(byteArrayOf(0))
+        writer.writeIntField(2, 7)
+        val reader = WireReader(writer.toByteArray())
+
+        var text = ""
+        var number = 0
+        reader.readStructFields { id, tag ->
+            when (id) {
+                1 -> text = stringValue(tag)
+                2 -> number = intValue(tag)
+            }
+        }
+
+        assertEquals("abc", text)
+        assertEquals(7, number)
+    }
+
+    @Test
+    fun listElementOverrunningItsLengthIsRejected() {
+        val writer = WireWriter()
+        writer.writeInt(1)
+        writer.writeInt(1)
+        writer.writeByte(WireTag.LIST)
+        writer.writeInt(9)
+        writer.writeInt(1)
+        writer.writeByte(WireTag.STRUCT)
+        writer.writeInt(1)
+        WordCodec.write(writer, Word("a", 0, 1))
+        val reader = WireReader(writer.toByteArray())
+
+        assertThrows(WireFormatException::class.java) {
+            reader.readStructFields { _, tag -> structListOrNull(tag, WordCodec) }
         }
     }
 }

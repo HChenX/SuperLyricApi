@@ -1,0 +1,123 @@
+SuperLyricData#<init>()
+SuperLyricData#<init>(android.os.Parcel)
+SuperLyricData#describeContents()
+SuperLyricData#equals(java.lang.Object)
+SuperLyricData#extrasEqual(android.os.Bundle,android.os.Bundle)
+SuperLyricData#extrasHash(android.os.Bundle)
+SuperLyricData#field album
+SuperLyricData#field allLyrics
+SuperLyricData#field artist
+SuperLyricData#field base64Icon
+SuperLyricData#field currentLyricIndex
+SuperLyricData#field duration
+SuperLyricData#field extra
+SuperLyricData#field lyric
+SuperLyricData#field lyricId
+SuperLyricData#field mediaMetadata
+SuperLyricData#field playbackState
+SuperLyricData#field position
+SuperLyricData#field secondary
+SuperLyricData#field title
+SuperLyricData#field translation
+SuperLyricData#getAlbum()
+SuperLyricData#getAllLyrics()
+SuperLyricData#getAllLyricsCount()
+SuperLyricData#getAllLyricsList()
+SuperLyricData#getArtist()
+SuperLyricData#getBase64Icon()
+SuperLyricData#getCurrentLyricIndex()
+SuperLyricData#getDuration()
+SuperLyricData#getExtra()
+SuperLyricData#getLyric()
+SuperLyricData#getLyricAt(int)
+SuperLyricData#getLyricId()
+SuperLyricData#getPlayedLyrics()
+SuperLyricData#getPosition()
+SuperLyricData#getSecondary()
+SuperLyricData#getTitle()
+SuperLyricData#getTranslation()
+SuperLyricData#getUpcomingLyrics()
+SuperLyricData#hasAlbum()
+SuperLyricData#hasAllLyrics()
+SuperLyricData#hasArtist()
+SuperLyricData#hasBase64Icon()
+SuperLyricData#hasCurrentLyricIndex()
+SuperLyricData#hasDuration()
+SuperLyricData#hasExtra()
+SuperLyricData#hasLyric()
+SuperLyricData#hasLyricId()
+SuperLyricData#hasPosition()
+SuperLyricData#hasSecondary()
+SuperLyricData#hasTitle()
+SuperLyricData#hasTranslation()
+SuperLyricData#hashCode()
+SuperLyricData#isDeltaPayload()
+SuperLyricData#isFullPayload()
+SuperLyricData#isStopPayload()
+SuperLyricData#setAlbum(java.lang.String)
+SuperLyricData#setAllLyrics([Lcom.hchen.superlyricapi.SuperLyricLine;)
+SuperLyricData#setAllLyrics(java.util.List)
+SuperLyricData#setArtist(java.lang.String)
+SuperLyricData#setBase64Icon(java.lang.String)
+SuperLyricData#setCurrentLyricIndex(int)
+SuperLyricData#setDuration(long)
+SuperLyricData#setExtra(android.os.Bundle)
+SuperLyricData#setLyric(com.hchen.superlyricapi.SuperLyricLine)
+SuperLyricData#setLyricId(java.lang.String)
+SuperLyricData#setPosition(long)
+SuperLyricData#setSecondary(com.hchen.superlyricapi.SuperLyricLine)
+SuperLyricData#setTitle(java.lang.String)
+SuperLyricData#setTranslation(com.hchen.superlyricapi.SuperLyricLine)
+SuperLyricData#toString()
+SuperLyricData#writeToParcel(android.os.Parcel,int)
+SuperLyricLine#<init>(android.os.Parcel)
+SuperLyricLine#<init>(java.lang.String)
+SuperLyricLine#<init>(java.lang.String,[Lcom.hchen.superlyricapi.SuperLyricWord;,java.lang.String,java.lang.String,long,long)
+SuperLyricLine#<init>(java.lang.String,[Lcom.hchen.superlyricapi.SuperLyricWord;,java.lang.String,long,long)
+SuperLyricLine#<init>(java.lang.String,[Lcom.hchen.superlyricapi.SuperLyricWord;,long)
+SuperLyricLine#<init>(java.lang.String,[Lcom.hchen.superlyricapi.SuperLyricWord;,long,long)
+SuperLyricLine#<init>(java.lang.String,long)
+SuperLyricLine#<init>(java.lang.String,long,long)
+SuperLyricLine#describeContents()
+SuperLyricLine#ensureText(java.lang.String)
+SuperLyricLine#equals(java.lang.Object)
+SuperLyricLine#field delay
+SuperLyricLine#field endTime
+SuperLyricLine#field secondary
+SuperLyricLine#field startTime
+SuperLyricLine#field text
+SuperLyricLine#field translation
+SuperLyricLine#field words
+SuperLyricLine#getDelay()
+SuperLyricLine#getEndTime()
+SuperLyricLine#getSecondary()
+SuperLyricLine#getSecondaryLine()
+SuperLyricLine#getStartTime()
+SuperLyricLine#getText()
+SuperLyricLine#getTranslation()
+SuperLyricLine#getTranslationLine()
+SuperLyricLine#getWords()
+SuperLyricLine#hasSecondary()
+SuperLyricLine#hasTranslation()
+SuperLyricLine#hashCode()
+SuperLyricLine#setSecondary(java.lang.String)
+SuperLyricLine#setTranslation(java.lang.String)
+SuperLyricLine#toString()
+SuperLyricLine#writeToParcel(android.os.Parcel,int)
+SuperLyricWord#<init>(android.os.Parcel)
+SuperLyricWord#<init>(java.lang.String,long)
+SuperLyricWord#<init>(java.lang.String,long,long)
+SuperLyricWord#describeContents()
+SuperLyricWord#ensureWord(java.lang.String)
+SuperLyricWord#equals(java.lang.Object)
+SuperLyricWord#field delay
+SuperLyricWord#field endTime
+SuperLyricWord#field startTime
+SuperLyricWord#field word
+SuperLyricWord#getDelay()
+SuperLyricWord#getEndTime()
+SuperLyricWord#getStartTime()
+SuperLyricWord#getWord()
+SuperLyricWord#hashCode()
+SuperLyricWord#toString()
+SuperLyricWord#writeToParcel(android.os.Parcel,int)

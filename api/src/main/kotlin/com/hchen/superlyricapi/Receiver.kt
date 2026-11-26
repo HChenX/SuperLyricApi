@@ -10,6 +10,7 @@
  */
 package com.hchen.superlyricapi
 
+import androidx.annotation.CheckResult
 import androidx.annotation.WorkerThread
 
 /**
@@ -24,6 +25,7 @@ interface Receiver {
      * @param listener 歌词回调
      * @return 注册结果
      */
+    @CheckResult
     @WorkerThread
     fun register(listener: LyricListener): RegisterResult
 
@@ -33,6 +35,7 @@ interface Receiver {
      * @param listener 要移除的监听器
      * @return 移除结果
      */
+    @CheckResult
     @WorkerThread
     fun unregister(listener: LyricListener): UnregisterResult
 
@@ -41,10 +44,21 @@ interface Receiver {
      *
      * @return true 表示本地已断开连接
      */
+    @CheckResult
     @WorkerThread
     fun unregisterAll(): Boolean
 
-    /** 指定的监听器是否已注册。 */
+    /**
+     * 服务端是否仍持有该监听器，会阻塞在 binder 上。
+     *
+     * false 表示本地已移除，或服务端已回收该订阅；后者需要重新 [register]。
+     *
+     * 4.0 服务端不支持该查询，此时返回本地登记状态。
+     *
+     * @param listener 要查询的监听器
+     * @return 服务端确认仍登记时为 true
+     */
+    @WorkerThread
     fun isRegistered(listener: LyricListener): Boolean
 
     /**
@@ -117,6 +131,12 @@ interface Receiver {
      * @param delivered 已投递的视图数量
      * @param dropped 已丢弃的帧数量
      * @param lastDrop 最近一次丢弃原因
+     * @param lastDeliveryAtMs 最近一次投递时刻，取自 SystemClock.elapsedRealtime()，0 表示尚未投递
      */
-    data class Stats(val delivered: Long, val dropped: Long, val lastDrop: DropReason?)
+    data class Stats(
+        val delivered: Long,
+        val dropped: Long,
+        val lastDrop: DropReason?,
+        val lastDeliveryAtMs: Long,
+    )
 }

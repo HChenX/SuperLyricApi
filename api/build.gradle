@@ -71,7 +71,64 @@ dependencies {
     compileOnly project(':hidden-api')
     implementation project(':legacy')
     api libs.annotation
+    api libs.kotlin.stdlib
     testImplementation libs.junit
+}
+
+// 产物校验：宿主只该看到 5.0 的类，3.x 类型全部来自 SuperLyricApiLegacy。
+def aarFile = layout.buildDirectory.file('outputs/aar/api-release.aar')
+def pomFile = layout.buildDirectory.file('publications/release/pom-default.xml')
+
+def jarEntries = { zip, name ->
+    def entries = new TreeSet<String>()
+    new java.util.zip.ZipInputStream(zip.getInputStream(zip.getEntry(name))).withCloseable { stream ->
+        def entry
+        while ((entry = stream.nextEntry) != null) entries << entry.name
+    }
+    entries
+}
+
+def entryText = { zip, name ->
+    zip.getInputStream(zip.getEntry(name)).withCloseable { it.getText('UTF-8') }
+}
+
+def verifyReleaseAar = tasks.register('verifyReleaseAar') {
+    dependsOn 'bundleReleaseAar'
+    inputs.file(aarFile)
+    doLast {
+        new java.util.zip.ZipFile(aarFile.get().asFile).withCloseable { zip ->
+            def classes = jarEntries(zip, 'classes.jar')
+            ['SuperLyricData', 'SuperLyricLine', 'SuperLyricWord', 'ISuperLyricManager', 'ISuperLyricReceiver'].each { type ->
+                def entry = "com/hchen/superlyricapi/${type}.class"
+                if (classes.contains(entry)) throw new GradleException("SuperLyricApi must not ship ${entry}")
+            }
+            ['com/hchen/superlyricapi/SuperLyric.class', 'com/hchen/superlyricapi/v4/ISuperLyricService.class'].each { entry ->
+                if (!classes.contains(entry)) throw new GradleException("SuperLyricApi is missing ${entry}")
+            }
+            def rules = entryText(zip, 'proguard.txt')
+            ['-keepnames class com.hchen.superlyricapi.SuperLyric', '-dontwarn android.os.ServiceManager'].each { rule ->
+                if (!rules.contains(rule)) throw new GradleException("SuperLyricApi consumer rules are missing: ${rule}")
+            }
+        }
+    }
+}
+
+def verifyReleasePom = tasks.register('verifyReleasePom') {
+    dependsOn 'generatePomFileForReleasePublication'
+    inputs.file(pomFile)
+    doLast {
+        def text = pomFile.get().asFile.getText('UTF-8')
+        if (!(text =~ /(?s)<artifactId>SuperLyricApiLegacy<\/artifactId>.*?<scope>runtime<\/scope>/)) {
+            throw new GradleException('SuperLyricApi must depend on SuperLyricApiLegacy at runtime scope')
+        }
+        if (!(text =~ /<artifactId>kotlin-stdlib<\/artifactId>/)) {
+            throw new GradleException('SuperLyricApi must declare kotlin-stdlib for hosts')
+        }
+    }
+}
+
+tasks.named('check') {
+    dependsOn verifyReleaseAar, verifyReleasePom
 }
 
 afterEvaluate {

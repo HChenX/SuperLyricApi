@@ -10,6 +10,7 @@
  */
 package com.hchen.superlyricapi
 
+import androidx.annotation.CheckResult
 import androidx.annotation.WorkerThread
 import com.hchen.superlyricapi.model.Lyric
 
@@ -18,22 +19,24 @@ import com.hchen.superlyricapi.model.Lyric
  */
 interface Publisher {
     /**
-     * 发布一整首歌词，切歌时再次调用。[OK] 表示已接收，不表示正在展示。
+     * 发布一整首歌词，切歌时再次调用。
      *
      * @param lyric 歌词文档
-     * @return 发布结果
+     * @return 发布结果；[PublishResult.OK] 表示服务端已接收，3.x 通道返回 [PublishResult.UNCONFIRMED]
      * @throws IllegalArgumentException title 为空白；消息中带有曲目标识
      */
+    @CheckResult
     @WorkerThread
     fun publish(lyric: Lyric): PublishResult
 
     /**
      * 清除已发布的歌词，切歌与停止通常由系统处理。
      *
-     * @return true 表示请求已送达服务端
+     * @return [PublishResult.OK] 表示已交给服务端，3.x 通道返回 [PublishResult.UNCONFIRMED]
      */
+    @CheckResult
     @WorkerThread
-    fun clear(): Boolean
+    fun clear(): PublishResult
 
     /**
      * 发布结果，未知码按 [REJECTED] 处理。
@@ -61,6 +64,9 @@ interface Publisher {
 
         /** 超出发布方配额 */
         REJECTED_QUOTA(7),
+
+        /** 3.x 通道没有返回值，无法确认服务端是否接纳 */
+        UNCONFIRMED(8),
         ;
 
         companion object {

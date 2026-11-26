@@ -17,7 +17,7 @@ import com.hchen.superlyricapi.ISuperLyricReceiver;
 /**
  * 3.x 服务接口，注册于 super_lyric 服务名下。
  *
- * <p>已冻结，仅用于兼容 3.x 客户端。
+ * 已冻结，仅用于兼容 3.x 客户端。
  */
 interface ISuperLyricManager {
     // 注册发布方

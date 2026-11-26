@@ -16,17 +16,12 @@ import com.hchen.superlyricapi.v4.ILyricFrameListener;
 /**
  * v4 服务接口，注册于 super_lyric.v4 服务名下。
  *
- * <p>已发布的接口只允许在末尾追加方法。
+ * 已发布的接口只允许在末尾追加方法。
  *
- * <p>线程：
- * <ul>
- *   <li>回调可能发生在任意线程，包括 registerListener 返回之前；</li>
- *   <li>客户端不会在持锁时发起 binder 调用，服务端可以同步回调；</li>
- *   <li>latest 可从任意线程调用，不得阻塞在广播锁上。</li>
- * </ul>
- *
- * <p>帧上限：单帧不超过 Frame.MAX_SIZE 字节；超限返回 PublishResult.PAYLOAD_TOO_LARGE，
- * 不抛异常。
+ * 回调可能发生在任意线程，包括 registerListener 返回之前。
+ * 客户端不会在持锁时发起 binder 调用，服务端可以同步回调。
+ * latest 可从任意线程调用，不得阻塞在广播锁上。
+ * 单帧不超过 Frame.MAX_SIZE 字节，超限返回 PublishResult.PAYLOAD_TOO_LARGE。
  */
 interface ISuperLyricService {
     /**
@@ -72,4 +67,12 @@ interface ISuperLyricService {
      * @return 版本号，与 BuildConfig.API_VERSION 一致
      */
     int getApiVersion();
+
+    /**
+     * 监听器是否仍在服务端登记。
+     *
+     * @param listener 监听器
+     * @return 仍登记时为 true
+     */
+    boolean isListenerRegistered(in ILyricFrameListener listener);
 }

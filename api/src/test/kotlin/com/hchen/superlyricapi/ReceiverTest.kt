@@ -8,6 +8,8 @@
  *
  * Copyright (C) 2025–2026 HChenX
  */
+@file:Suppress("CheckResult")
+
 package com.hchen.superlyricapi
 
 import com.hchen.superlyricapi.internal.BinderHub
@@ -36,11 +38,14 @@ class ReceiverTest {
         var registerCode = 0
         var registerCalls = 0
         var unregisterCalls = 0
+        var latestCalls = 0
+        var registered = true
         var latestFrame: Frame? = null
+        var serviceStatus = SuperLyric.ServiceStatus.V4
 
         override fun publish(lyric: Lyric): Int = 0
 
-        override fun clear() = Unit
+        override fun clear(): Int = 0
 
         override fun register(sink: FrameSink): Int {
             registerCalls++
@@ -55,9 +60,14 @@ class ReceiverTest {
             sink = null
         }
 
-        override fun latest(): Frame? = latestFrame
+        override fun isRegistered(): Boolean = registered
 
-        override fun available(): Boolean = true
+        override fun latest(): Frame? {
+            latestCalls++
+            return latestFrame
+        }
+
+        override fun status(): SuperLyric.ServiceStatus = serviceStatus
 
         override fun apiVersion(): Int = 40
 
@@ -192,6 +202,14 @@ class ReceiverTest {
     }
 
     @Test
+    fun latestReturnsUnavailableWhenDenied() {
+        fake.serviceStatus = SuperLyric.ServiceStatus.DENIED
+
+        assertEquals(SessionSnapshot.Unavailable, receiver.latest())
+        assertEquals("a denied caller must not query the service", 0, fake.latestCalls)
+    }
+
+    @Test
     fun registerRearmsTheExistingSubscription() {
         val listener = Recording()
         receiver.register(listener)
@@ -223,16 +241,26 @@ class ReceiverTest {
     }
 
     @Test
+    fun isRegisteredFollowsTheServer() {
+        val listener = Recording()
+        receiver.register(listener)
+        assertTrue(receiver.isRegistered(listener))
+
+        fake.registered = false
+        assertFalse("the server answer wins", receiver.isRegistered(listener))
+    }
+
+    @Test
     fun statsCountDeliveriesAndDrops() {
         val listener = Recording()
         receiver.register(listener)
 
-        assertEquals(Receiver.Stats(0, 0, null), receiver.stats())
+        assertEquals(Receiver.Stats(0, 0, null, 0), receiver.stats())
 
         fake.emit(fullFrame())
         fake.drop(Receiver.DropReason.MALFORMED)
 
-        assertEquals(Receiver.Stats(1, 1, Receiver.DropReason.MALFORMED), receiver.stats())
+        assertEquals(Receiver.Stats(1, 1, Receiver.DropReason.MALFORMED, 0), receiver.stats())
     }
 
     @Test
@@ -254,6 +282,17 @@ class ReceiverTest {
 
         BinderHub.injectForTest(null)
         assertFalse(SuperLyric.isAvailable())
+    }
+
+    @Test
+    fun statusComesFromTheTransport() {
+        assertEquals(SuperLyric.ServiceStatus.V4, SuperLyric.status())
+
+        fake.serviceStatus = SuperLyric.ServiceStatus.LEGACY
+        assertEquals(SuperLyric.ServiceStatus.LEGACY, SuperLyric.status())
+
+        BinderHub.injectForTest(null)
+        assertEquals(SuperLyric.ServiceStatus.UNAVAILABLE, SuperLyric.status())
     }
 
     @Test

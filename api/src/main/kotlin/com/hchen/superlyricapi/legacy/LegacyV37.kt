@@ -62,7 +62,9 @@ internal object LegacyV37 {
     }
 
     /**
-     * 转为 v4 帧，全量生成 FULL，点位生成 STATE；speed 固定为 1.0。
+     * 转为 v4 帧，全量生成 FULL，点位生成 STATE。
+     *
+     * 3.x 模型不暴露播放态，因此状态为 null、倍速为 1。
      *
      * @param data 3.x 数据，可为 null
      * @param publisher 发布方包名，可为 null

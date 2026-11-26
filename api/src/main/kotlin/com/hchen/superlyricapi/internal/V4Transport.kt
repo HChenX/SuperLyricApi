@@ -13,8 +13,10 @@ package com.hchen.superlyricapi.internal
 import android.os.IBinder
 import android.os.RemoteException
 import android.util.Log
+import com.hchen.superlyricapi.BuildConfig
 import com.hchen.superlyricapi.Publisher
 import com.hchen.superlyricapi.Receiver
+import com.hchen.superlyricapi.SuperLyric
 import com.hchen.superlyricapi.model.Lyric
 import com.hchen.superlyricapi.v4.ILyricFrameListener
 import com.hchen.superlyricapi.v4.ISuperLyricService
@@ -43,8 +45,9 @@ internal class V4Transport(private val service: ISuperLyricService) : Transport 
         return service.publish(frame)
     }
 
-    override fun clear() {
+    override fun clear(): Int {
         service.clear()
+        return Publisher.PublishResult.OK.code
     }
 
     @Synchronized
@@ -60,9 +63,22 @@ internal class V4Transport(private val service: ISuperLyricService) : Transport 
         listener = null
     }
 
+    @Synchronized
+    override fun isRegistered(): Boolean {
+        val stub = listener ?: return false
+        return if (apiVersion() >= BuildConfig.API_VERSION) service.isListenerRegistered(stub) else true
+    }
+
     override fun latest(): Frame? = service.latest()?.let(Frame::decode)
 
-    override fun available(): Boolean = apiVersion() > 0
+    override fun status(): SuperLyric.ServiceStatus {
+        val version = apiVersion()
+        return when {
+            version <= 0 -> SuperLyric.ServiceStatus.DENIED
+            version >= BuildConfig.API_VERSION -> SuperLyric.ServiceStatus.V5
+            else -> SuperLyric.ServiceStatus.V4
+        }
+    }
 
     override fun apiVersion(): Int {
         val cached = version
@@ -121,7 +137,7 @@ internal class V4Transport(private val service: ISuperLyricService) : Transport 
          * 由 IBinder 创建实例。
          *
          * @param binder 服务端 binder，可为 null
-         * @return 传输实现；binder 为空或接口不匹配时为 null
+         * @return 传输实现；binder 为空时为 null
          */
         fun probe(binder: IBinder?): Transport? {
             val service = binder?.let(ISuperLyricService.Stub::asInterface) ?: return null

@@ -34,7 +34,7 @@ dependencies {
 }
 ```
 
-The AAR ships its own `consumer-rules.pro`; hosts need no extra rules.
+The AAR ships its own `consumer-rules.pro`, which pins enum constant names, 3.x class names and entry names only; hosts need no extra rules.
 
 Two artifacts are published: `SuperLyricApi` is the only entry point hosts depend on, and `SuperLyricApiLegacy` keeps the 3.x model and its AIDL. The latter arrives as a runtime dependency, is invisible to hosts at compile time and must not be referenced or excluded by hand.
 
@@ -74,7 +74,7 @@ lines.add(new Line("Next line", 900, 2000, null, "下一句", null));
 Lyric doc = new Lyric("song_1001", "Title", "Artist", "Album", 180_000L, lines);
 
 Publisher.PublishResult result = SuperLyric.publisher().publish(doc);
-boolean cleared = SuperLyric.publisher().clear();
+Publisher.PublishResult cleared = SuperLyric.publisher().clear();
 ```
 
 | Field | Required | Notes |
@@ -87,7 +87,7 @@ boolean cleared = SuperLyric.publisher().clear();
 | `words` | optional | ordered by `start` |
 | `translation`, `phonetic` | optional | missing means none |
 
-The constructor validates identity, duration, line order and word order and throws `IllegalArgumentException`; `publish()` validates `title`. Publish again on track change; `clear()` reports whether the request reached the service.
+The constructor validates identity, duration, line order and word order and throws `IllegalArgumentException`; `publish()` validates `title`. Publish again on track change; `clear()` returns a `PublishResult` where `OK` means the request reached the service and the 3.x channel reports `UNCONFIRMED`.
 
 ## Receiver
 
@@ -149,14 +149,21 @@ SuperLyric.receiver().unregister(listener);
 - If a session is playing, `register()` receives a FULL frame immediately; if the last session ended, it receives a STOP frame.
 - `latest()` returns `Active`, `Ended`, `Idle` or `Unavailable` instead of overloading null.
 - `stats()` reports delivered views, dropped frames and the last drop reason.
-- The 3.x channel has no return value, so `register()` reports `RegisterResult.UNCONFIRMED` there.
+- The 3.x channel has no return value, so `register()` reports `RegisterResult.UNCONFIRMED` and `publish()` reports `PublishResult.UNCONFIRMED` there.
 
 ### Threads and callback budget
 
 - Callbacks run on a binder thread and may fire before `register()` returns; do not touch the UI directly.
 - A callback must return within 500ms; three consecutive timeouts make the service drop the subscription, so call `register()` again.
-- `publish()`, `clear()`, `isAvailable()`, `serverApiVersion()` and `latest()` are annotated `@WorkerThread`.
+- `publish()`, `clear()`, `register()`, `unregister()`, `isAvailable()`, `status()`, `serverApiVersion()`, `isRegistered()` and `latest()` are annotated `@WorkerThread`.
 - `latest()` makes the service re-encode a full frame; do not poll it and do not call it from a callback.
+
+### Status
+
+- `isAvailable()` only means the lyrics service is registered on this device, not that the caller is authorized.
+- `status()` returns `UNAVAILABLE`, `DENIED`, `LEGACY`, `V4` or `V5`, which tells a missing service, a denied caller and a service generation apart in one call.
+- `isRegistered()` asks the service whether the subscription still exists; register again when it returns false. A 4.0 service cannot answer and the local state is returned instead.
+- `stats().lastDeliveryAtMs` spots a registered but silent subscription.
 
 ### Position
 
@@ -166,7 +173,7 @@ SuperLyric.receiver().unregister(listener);
 
 | Type | Purpose |
 |---|---|
-| `SuperLyric` | entry: `isAvailable()`, `serverApiVersion()`, `publisher()`, `receiver()` |
+| `SuperLyric` | entry: `isAvailable()`, `status()`, `serverApiVersion()`, `publisher()`, `receiver()` |
 | `Publisher` | `publish(Lyric)`, `clear()` |
 | `Receiver` | `register()`, `unregister()`, `unregisterAll()`, `isRegistered()`, `latest()`, `stats()` |
 | `SessionSnapshot` | `Active`, `Ended`, `Idle`, `Unavailable` |
@@ -174,13 +181,14 @@ SuperLyric.receiver().unregister(listener);
 | `LyricView` | document, current line, position snapshot, speed, playback state, publisher, `positionAt()` |
 | `Lyric`, `Line`, `Word` | read only lyric model |
 | `Stop`, `StopReason`, `PlaybackState` | stop events and playback state |
-| `PublishResult`, `RegisterResult`, `UnregisterResult`, `Stats` | call results and counters |
+| `ServiceStatus` | result of `status()` |
+| `PublishResult`, `RegisterResult`, `UnregisterResult`, `Stats` | call results and counters, `Stats` carries the last delivery time |
 
-Hosts only need the types above. `wire.*`, `model.State`, `legacy.*` and the AIDL interfaces are service side SPI and marked `@RestrictTo`.
+Hosts only need the types above. `wire.*`, `model.State` and the AIDL interfaces are service side SPI marked `@RestrictTo`; the 3.x data classes live in the root package `com.hchen.superlyricapi` inside `SuperLyricApiLegacy`.
 
 ## Shrinking
 
-The codec is hand written and does not use annotations or reflection, so hosts need no keep rules. The shipped rules pin three things only: enum constant names (part of the wire format), 3.x Parcelable class names (written into parcels) and public entry names.
+The codec is hand written and does not use annotations or reflection, so hosts need no keep rules. The shipped rules pin three things only: enum constant names (part of the wire format), 3.x Parcelable class names (written into parcels) and public entry names, the latter via `-keepnames` so R8 may still shrink and optimize.
 
 ## Compatibility
 
@@ -191,9 +199,22 @@ The codec is hand written and does not use annotations or reflection, so hosts n
 | 5.0 | 5.0 | full feature set |
 | 5.0 | 4.0 | full feature set, `capturedAtMs` is 0 and `positionAt()` falls back |
 | 4.0 | 5.0 | the 4.0 client skips the new field |
-| 5.0 | 3.x | publishing is projected to 3.x, receiving is lifted back, `RegisterResult` is `UNCONFIRMED` |
+| 5.0 | 3.x | publishing is projected to 3.x, receiving is lifted back |
 
-`serverApiVersion()` returns 0 for a 3.x service, an unavailable service or a denied caller.
+Limits of the 3.x channel:
+
+- `publish()`, `clear()` and `register()` cannot be confirmed and return `UNCONFIRMED`.
+- Publishing is a static snapshot; a 3.x subscriber does not advance with playback and extrapolates progress on its own.
+- The 3.x model does not expose playback state, so `state` is null and `speed` is 1; `positionAt()` keeps advancing while paused.
+- Authorization cannot be detected, so `status()` always reports `LEGACY`.
+
+`serverApiVersion()` returns 0 for a 3.x service, an unavailable service or a denied caller; `status()` tells them apart.
+
+### Versions
+
+- `superlyricapi_version_code` travels with the AAR into the host manifest and decides the access level on the service side; bumping it with the major version is a protocol change.
+- `serverApiVersion()` returns the service's own number (40 for 4.0, 50 for 5.0) and is not comparable with the client version code.
+- `status()` maps that number to `V4` or `V5`, where `V5` means not older than the current API.
 
 The 3.x model lives in `SuperLyricApiLegacy` and is used only by the compatibility layer and the service. It is frozen: no new features and no removed members.
 
@@ -207,11 +228,11 @@ The 3.x model lives in `SuperLyricApiLegacy` and is used only by the compatibili
 ## Build and test
 
 ```bash
-./gradlew :api:test
-./gradlew :api:assembleRelease :app:assembleRelease
+./gradlew :api:check :legacy:check
+./gradlew :api:assembleRelease :legacy:assembleRelease :app:assembleRelease
 ```
 
-CI covers unit tests, lint, a shrunk build and the ABI snapshot.
+`check` covers unit tests, lint, the ABI and freeze snapshots, and the artifact guards for AAR contents and POM dependencies.
 
 ## Related
 

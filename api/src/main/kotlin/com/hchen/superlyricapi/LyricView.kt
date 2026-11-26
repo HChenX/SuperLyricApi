@@ -39,10 +39,10 @@ class LyricView private constructor(
 
     /** 尚未播放的行，不含当前行。 */
     val upcoming: List<Line>
-        get() = if (index !in 0 until lyric.lineCount - 1) {
-            emptyList()
-        } else {
-            lyric.lines.subList(index + 1, lyric.lineCount).toList()
+        get() = when {
+            index + 1 <= 0 -> lyric.lines
+            index + 1 >= lyric.lineCount -> emptyList()
+            else -> lyric.lines.subList(index + 1, lyric.lineCount).toList()
         }
 
     /**

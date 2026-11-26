@@ -18,6 +18,7 @@ import com.hchen.superlyricapi.model.Word;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.Executors;
 
 /**
  * SuperLyricApi 使用示例。
@@ -26,61 +27,71 @@ import java.util.List;
  */
 public class SuperLyricDemo {
     /**
-     * 接收端示例。
+     * 接收端示例，阻塞调用放在后台线程。
      */
     public static void receiverDemo() {
-        SuperLyric.receiver().register(new LyricListener() {
-            @Override
-            public void onLyric(LyricView view) {
-                Lyric doc = view.getLyric();
-                Line line = view.getLine();
-                if (line != null) {
-                    List<Word> words = line.getWords();
+        var worker = Executors.newSingleThreadExecutor();
+        worker.execute(() -> {
+            SuperLyric.receiver().register(new LyricListener() {
+                @Override
+                public void onLyric(LyricView view) {
+                    Lyric doc = view.getLyric();
+                    Line line = view.getLine();
+                    if (line != null) {
+                        List<Word> words = line.getWords();
+                    }
+
+                    // 快照之后用单调时钟外推进度
+                    long now = view.positionAt();
+                    Receiver.Stats stats = SuperLyric.receiver().stats();
                 }
 
-                // 快照之后用单调时钟外推进度
-                long now = view.positionAt();
-                Receiver.Stats stats = SuperLyric.receiver().stats();
+                @Override
+                public void onStop(Stop stop) {
+                    // 原因：STOPPED / ERROR / PROCESS_DIED / CLEARED，暂停不触发
+                }
+            });
+
+            // 冷启动时主动获取：Active、Ended、Idle、Unavailable
+            SessionSnapshot snapshot = SuperLyric.receiver().latest();
+            if (snapshot instanceof SessionSnapshot.Active active) {
+                LyricView current = active.getView();
             }
 
-            @Override
-            public void onStop(Stop stop) {
-                // 原因：STOPPED / ERROR / PROCESS_DIED / CLEARED，暂停不触发
-            }
+            SuperLyric.receiver().unregisterAll();
         });
-
-        // 冷启动时主动获取：Active、Ended、Idle、Unavailable
-        SessionSnapshot snapshot = SuperLyric.receiver().latest();
-        if (snapshot instanceof SessionSnapshot.Active active) {
-            LyricView current = active.getView();
-        }
-
-        SuperLyric.receiver().unregisterAll();
+        worker.shutdown();
     }
 
     /**
-     * 发布端示例。
+     * 发布端示例，阻塞调用放在后台线程。
      */
     public static void publisherDemo() {
-        if (!SuperLyric.isAvailable()) {
-            return;
-        }
+        var worker = Executors.newSingleThreadExecutor();
+        worker.execute(() -> {
+            SuperLyric.ServiceStatus status = SuperLyric.status();
+            if (status == SuperLyric.ServiceStatus.DENIED
+                || status == SuperLyric.ServiceStatus.UNAVAILABLE) {
+                return;
+            }
 
-        List<Line> lines = new ArrayList<>();
-        lines.add(new Line("你好世界", 0, 900,
-            Arrays.asList(new Word("你好", 0, 400), new Word("世界", 400, 900)),
-            "Hello World",
-            "Ni Hao Shi Jie"));
-        lines.add(new Line("下一句歌词", 900, 2000, null, "Next Line", null));
+            List<Line> lines = new ArrayList<>();
+            lines.add(new Line("你好世界", 0, 900,
+                Arrays.asList(new Word("你好", 0, 400), new Word("世界", 400, 900)),
+                "Hello World",
+                "Ni Hao Shi Jie"));
+            lines.add(new Line("下一句歌词", 900, 2000, null, "Next Line", null));
 
-        Lyric doc = new Lyric("song_1001", "歌曲标题", "艺术家名称", "专辑名称", 180_000L, lines);
+            Lyric doc = new Lyric("song_1001", "歌曲标题", "艺术家名称", "专辑名称", 180_000L, lines);
 
-        Publisher.PublishResult result = SuperLyric.publisher().publish(doc);
-        if (result != Publisher.PublishResult.OK) {
-            // SERVICE_UNAVAILABLE、PAYLOAD_TOO_LARGE、REJECTED_*
-        }
+            Publisher.PublishResult result = SuperLyric.publisher().publish(doc);
+            if (result != Publisher.PublishResult.OK) {
+                // SERVICE_UNAVAILABLE、PAYLOAD_TOO_LARGE、REJECTED_*、UNCONFIRMED
+            }
 
-        // 切歌时再次调用 publish；仅在需要立即清除时调用 clear()，返回是否已送达
-        boolean cleared = SuperLyric.publisher().clear();
+            // 切歌时再次调用 publish；仅在需要立即清除时调用 clear()
+            Publisher.PublishResult cleared = SuperLyric.publisher().clear();
+        });
+        worker.shutdown();
     }
 }

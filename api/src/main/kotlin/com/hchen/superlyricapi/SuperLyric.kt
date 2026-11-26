@@ -20,20 +20,33 @@ import com.hchen.superlyricapi.internal.ReceiverImpl
  */
 object SuperLyric {
     /**
-     * 服务是否可用且调用方已获授权。
+     * 本机是否注册了歌词服务。
      *
-     * 首次调用会探测 binder 并查询一次服务端版本，之后读缓存。
+     * 只判断服务是否在线，授权与版本见 [status]。
      *
-     * @return 可用时为 true
+     * @return 服务在线时为 true
      */
     @JvmStatic
     @WorkerThread
-    fun isAvailable(): Boolean = BinderHub.transport()?.available() == true
+    fun isAvailable(): Boolean = BinderHub.transport() != null
+
+    /**
+     * 查询服务端状态。
+     *
+     * 4.0 服务端会阻塞在 binder 上，3.x 直接返回 [ServiceStatus.LEGACY]。
+     *
+     * @return 服务端状态
+     */
+    @JvmStatic
+    @WorkerThread
+    fun status(): ServiceStatus = BinderHub.transport()?.status() ?: ServiceStatus.UNAVAILABLE
 
     /**
      * 查询服务端实现的 API 版本，会阻塞在 binder 上。
      *
-     * @return v4 服务端返回的版本号；3.x 服务端、未授权或服务不可用时为 0
+     * 3.x 服务端、未授权与服务不可用都返回 0，区分职责交给 [status]。
+     *
+     * @return 版本号，未知时为 0
      */
     @JvmStatic
     @WorkerThread
@@ -44,4 +57,22 @@ object SuperLyric {
 
     @JvmStatic
     fun receiver(): Receiver = ReceiverImpl
+
+    /** 服务端状态。 */
+    enum class ServiceStatus {
+        /** 本机没有歌词服务 */
+        UNAVAILABLE,
+
+        /** 服务在线但调用方未获授权 */
+        DENIED,
+
+        /** 3.x 服务端，无法判定授权 */
+        LEGACY,
+
+        /** 4.0 服务端 */
+        V4,
+
+        /** 不低于当前 API 版本的服务端 */
+        V5,
+    }
 }

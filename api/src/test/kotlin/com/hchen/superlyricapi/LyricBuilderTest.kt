@@ -15,7 +15,9 @@ import com.hchen.superlyricapi.model.Lyric
 import com.hchen.superlyricapi.model.PlaybackState
 import com.hchen.superlyricapi.model.Word
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LyricBuilderTest {
@@ -127,6 +129,16 @@ class LyricBuilderTest {
         assertEquals("a", view.played[0].text)
         assertEquals(1, view.upcoming.size)
         assertEquals("c", view.upcoming[0].text)
+    }
+
+    @Test
+    fun viewListsEveryLineBeforeTheFirstOne() {
+        val lyric = Lyric("id", "标题", "", "", 3000L, listOf(Line("a", 1000, 2000), Line("b", 2000, 3000)))
+        val view = LyricView.create(lyric, -1, 0L, 1f, null, null, 0L)
+
+        assertNull(view.line)
+        assertTrue(view.played.isEmpty())
+        assertEquals(listOf("a", "b"), view.upcoming.map { it.text })
     }
 
     @Test

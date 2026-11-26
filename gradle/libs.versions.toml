@@ -2,10 +2,13 @@
 agp = "9.4.1"
 junit = "4.13.2"
 annotation = "1.11.0"
+# 与 AGP 内置 Kotlin 版本保持一致。
+kotlin = "2.2.10"
 
 [libraries]
 junit = { module = "junit:junit", version.ref = "junit" }
 annotation = { module = "androidx.annotation:annotation", version.ref = "annotation" }
+kotlin-stdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib", version.ref = "kotlin" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

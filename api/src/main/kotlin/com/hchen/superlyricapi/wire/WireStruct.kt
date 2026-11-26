@@ -41,7 +41,9 @@ internal inline fun WireReader.readStructFields(readField: WireReader.(id: Int, 
 
         val start = position()
         readField(id, tag)
-        position(start + if (variable) length else WireTag.fixedSize(tag))
+        val end = start + if (variable) length else WireTag.fixedSize(tag)
+        if (position() > end) throw WireFormatException("Field $id overruns its length")
+        position(end)
     }
 }
 
@@ -164,7 +166,9 @@ internal fun <T> WireReader.structListOrNull(tag: Int, codec: WireStruct<T>): Li
 
         val start = position()
         values += codec.read(this)
-        position(start + length)
+        val end = start + length
+        if (position() > end) throw WireFormatException("List element overruns its length")
+        position(end)
     }
     return values
 }

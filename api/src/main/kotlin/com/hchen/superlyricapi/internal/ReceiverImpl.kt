@@ -11,6 +11,7 @@
 package com.hchen.superlyricapi.internal
 
 import android.os.RemoteException
+import android.os.SystemClock
 import android.util.Log
 import com.hchen.superlyricapi.LyricListener
 import com.hchen.superlyricapi.LyricView
@@ -20,6 +21,7 @@ import com.hchen.superlyricapi.Receiver.RegisterResult
 import com.hchen.superlyricapi.Receiver.Stats
 import com.hchen.superlyricapi.Receiver.UnregisterResult
 import com.hchen.superlyricapi.SessionSnapshot
+import com.hchen.superlyricapi.SuperLyric
 import com.hchen.superlyricapi.model.Stop
 import com.hchen.superlyricapi.model.StopReason
 import com.hchen.superlyricapi.wire.Frame
@@ -44,6 +46,7 @@ internal object ReceiverImpl : Receiver, FrameSink {
     private var delivered = 0L
     private var dropped = 0L
     private var lastDrop: DropReason? = null
+    private var lastDeliveryAtMs = 0L
 
     @Synchronized
     override fun register(listener: LyricListener): RegisterResult {
@@ -60,6 +63,7 @@ internal object ReceiverImpl : Receiver, FrameSink {
                 delivered = 0L
                 dropped = 0L
                 lastDrop = null
+                lastDeliveryAtMs = 0L
                 previous
             }
         }
@@ -98,10 +102,22 @@ internal object ReceiverImpl : Receiver, FrameSink {
         return true
     }
 
-    override fun isRegistered(listener: LyricListener): Boolean = listeners.contains(listener)
+    override fun isRegistered(listener: LyricListener): Boolean {
+        if (!listeners.contains(listener)) return false
+
+        val transport = synchronized(stateLock) { bound } ?: return false
+        return try {
+            transport.isRegistered()
+        } catch (e: RemoteException) {
+            Log.w(TAG, "isRegistered() failed: ${e.message}")
+            BinderHub.reset()
+            false
+        }
+    }
 
     override fun latest(): SessionSnapshot {
         val transport = BinderHub.transport() ?: return SessionSnapshot.Unavailable
+        if (transport.status() == SuperLyric.ServiceStatus.DENIED) return SessionSnapshot.Unavailable
 
         val frame = try {
             transport.latest()
@@ -123,7 +139,7 @@ internal object ReceiverImpl : Receiver, FrameSink {
         }
     }
 
-    override fun stats(): Stats = synchronized(stateLock) { Stats(delivered, dropped, lastDrop) }
+    override fun stats(): Stats = synchronized(stateLock) { Stats(delivered, dropped, lastDrop, lastDeliveryAtMs) }
 
     override fun onFrame(frame: Frame) {
         val active = synchronized(stateLock) { cache }
@@ -176,7 +192,10 @@ internal object ReceiverImpl : Receiver, FrameSink {
     }
 
     private fun deliverView(view: LyricView) {
-        synchronized(stateLock) { delivered++ }
+        synchronized(stateLock) {
+            delivered++
+            lastDeliveryAtMs = SystemClock.elapsedRealtime()
+        }
         for (listener in listeners) {
             try {
                 listener.onLyric(view)
@@ -187,6 +206,9 @@ internal object ReceiverImpl : Receiver, FrameSink {
     }
 
     private fun deliverStop(stop: Stop) {
+        synchronized(stateLock) {
+            lastDeliveryAtMs = SystemClock.elapsedRealtime()
+        }
         for (listener in listeners) {
             try {
                 listener.onStop(stop)

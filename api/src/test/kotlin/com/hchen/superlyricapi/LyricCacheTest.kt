@@ -42,7 +42,7 @@ class LyricCacheTest {
 
         override fun publish(lyric: Lyric): Int = 0
 
-        override fun clear() = Unit
+        override fun clear(): Int = 0
 
         override fun register(sink: FrameSink): Int = 0
 
@@ -56,7 +56,9 @@ class LyricCacheTest {
             return latestFrame
         }
 
-        override fun available(): Boolean = true
+        override fun isRegistered(): Boolean = true
+
+        override fun status(): SuperLyric.ServiceStatus = SuperLyric.ServiceStatus.V4
 
         override fun apiVersion(): Int = 0
     }

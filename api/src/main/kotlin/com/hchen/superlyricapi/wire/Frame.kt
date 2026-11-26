@@ -107,7 +107,7 @@ class Frame private constructor() {
          *
          * @param data 完整帧字节
          * @return 解析结果
-         * @throws WireFormatException 帧头不匹配、数据损坏或载荷缺失
+         * @throws WireFormatException 帧头不匹配、数据损坏、缺少必要字段或缺少帧类型
          */
         @JvmStatic
         fun decode(data: ByteArray): Frame {
@@ -129,7 +129,7 @@ class Frame private constructor() {
                 throw WireFormatException("Malformed frame: ${e.message}", e)
             }
 
-            // 已知类型缺载荷是错误，kind 为 null 表示本端不认识的帧类型，交由调用方跳过
+            // 已知类型缺载荷是错误，kind 为 null 只表示枚举名未知，交由调用方跳过
             when (frame.kind) {
                 Kind.FULL -> if (frame.doc == null) throw WireFormatException("FULL frame without doc")
                 Kind.STATE -> if (frame.state == null) throw WireFormatException("STATE frame without state")

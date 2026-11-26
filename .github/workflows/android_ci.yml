@@ -26,11 +26,8 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Unit tests
-        run: ./gradlew :api:test :legacy:test --stacktrace
+      - name: Unit tests and invariants
+        run: ./gradlew :api:check :legacy:check --stacktrace
 
       - name: Assemble with R8
         run: ./gradlew :api:assembleRelease :legacy:assembleRelease :app:assembleRelease --stacktrace
-
-      - name: Lint
-        run: ./gradlew :api:lintRelease :legacy:lintRelease --stacktrace

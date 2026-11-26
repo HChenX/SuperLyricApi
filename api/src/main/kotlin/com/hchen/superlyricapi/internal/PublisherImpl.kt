@@ -11,6 +11,7 @@
 package com.hchen.superlyricapi.internal
 
 import android.os.RemoteException
+import android.os.TransactionTooLargeException
 import com.hchen.superlyricapi.Publisher
 import com.hchen.superlyricapi.model.Lyric
 
@@ -27,20 +28,21 @@ internal object PublisherImpl : Publisher {
         val transport = BinderHub.transport() ?: return Publisher.PublishResult.SERVICE_UNAVAILABLE
         return try {
             Publisher.PublishResult.fromCode(transport.publish(lyric))
+        } catch (_: TransactionTooLargeException) {
+            Publisher.PublishResult.PAYLOAD_TOO_LARGE
         } catch (_: RemoteException) {
             BinderHub.reset()
             Publisher.PublishResult.SERVICE_UNAVAILABLE
         }
     }
 
-    override fun clear(): Boolean {
-        val transport = BinderHub.transport() ?: return false
+    override fun clear(): Publisher.PublishResult {
+        val transport = BinderHub.transport() ?: return Publisher.PublishResult.SERVICE_UNAVAILABLE
         return try {
-            transport.clear()
-            true
+            Publisher.PublishResult.fromCode(transport.clear())
         } catch (_: RemoteException) {
             BinderHub.reset()
-            false
+            Publisher.PublishResult.SERVICE_UNAVAILABLE
         }
     }
 }

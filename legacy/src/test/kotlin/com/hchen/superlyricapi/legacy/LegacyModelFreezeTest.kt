@@ -19,6 +19,7 @@ import com.hchen.superlyricapi.SuperLyricWord
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.lang.reflect.Modifier
 
 /**
@@ -35,7 +36,7 @@ class LegacyModelFreezeTest {
 
     @Test
     fun creatorsStayReflectable() {
-        for (type in listOf(SuperLyricData::class.java, SuperLyricLine::class.java, SuperLyricWord::class.java)) {
+        for (type in TYPES) {
             val creator = type.getField("CREATOR")
             assertTrue("$type#CREATOR must be public static final", Modifier.isPublic(creator.modifiers))
             assertTrue("$type#CREATOR must be static", Modifier.isStatic(creator.modifiers))
@@ -45,45 +46,53 @@ class LegacyModelFreezeTest {
 
     @Test
     fun parcelFieldOrderIsFrozen() {
-        val fields = SuperLyricData::class.java.declaredFields
-            .filterNot { Modifier.isStatic(it.modifiers) }
-            .map { it.name }
-
         assertEquals(
             listOf(
                 "title", "artist", "album", "lyric", "secondary", "translation",
                 "mediaMetadata", "playbackState", "base64Icon", "extra", "allLyrics",
                 "currentLyricIndex", "duration", "position", "lyricId",
             ),
-            fields,
+            instanceFields(SuperLyricData::class.java),
+        )
+        assertEquals(
+            listOf("text", "words", "startTime", "endTime", "delay", "translation", "secondary"),
+            instanceFields(SuperLyricLine::class.java),
+        )
+        assertEquals(
+            listOf("word", "delay", "startTime", "endTime"),
+            instanceFields(SuperLyricWord::class.java),
         )
     }
 
     @Test
-    fun legacySurfaceStaysComplete() {
-        assertMembers(
-            SuperLyricData::class.java,
-            listOf(
-                "getPlayedLyrics", "getUpcomingLyrics", "getLyricAt", "getAllLyricsList",
-                "getAllLyricsCount", "isFullPayload", "isDeltaPayload", "isStopPayload",
-                "getBase64Icon", "setBase64Icon", "getExtra", "setExtra",
-                "hasExtra", "hasBase64Icon", "equals", "hashCode", "toString",
-            ),
-        )
-        assertMembers(
-            SuperLyricLine::class.java,
-            listOf("getDelay", "getTranslationLine", "getSecondaryLine", "equals", "hashCode", "toString"),
-        )
-        assertMembers(
-            SuperLyricWord::class.java,
-            listOf("getDelay", "equals", "hashCode", "toString"),
-        )
+    fun surfaceMatchesTheSnapshot() {
+        val snapshot = loadSnapshot()
+        val actual = TYPES.flatMap(::describe).sorted()
+
+        if (snapshot != actual) {
+            File("build/legacy-surface-actual.txt").writeText(actual.joinToString("\n", postfix = "\n"))
+        }
+        assertEquals("surface changed, update legacy-surface.txt deliberately", snapshot, actual)
     }
 
-    private fun assertMembers(type: Class<*>, names: List<String>) {
-        val declared = type.declaredMethods.map { it.name }.toSet()
-        val missing = names.filterNot { it in declared }
+    private fun instanceFields(type: Class<*>): List<String> =
+        type.declaredFields.filterNot { Modifier.isStatic(it.modifiers) }.map { it.name }
 
-        assertTrue("$type is missing legacy members: $missing", missing.isEmpty())
+    private fun describe(type: Class<*>): List<String> {
+        val members = ArrayList<String>()
+        type.declaredConstructors.forEach { members += "<init>(${it.parameterTypes.joinToString(",") { p -> p.name }})" }
+        type.declaredMethods.forEach { members += "${it.name}(${it.parameterTypes.joinToString(",") { p -> p.name }})" }
+        type.declaredFields.filterNot { Modifier.isStatic(it.modifiers) }.forEach { members += "field ${it.name}" }
+        return members.map { "${type.simpleName}#$it" }
+    }
+
+    private fun loadSnapshot(): List<String> {
+        val stream = javaClass.getResourceAsStream("/legacy-surface.txt")
+            ?: error("legacy-surface.txt is missing from the test resources")
+        return stream.bufferedReader(Charsets.UTF_8).readLines().map { it.trim() }.filter { it.isNotEmpty() }
+    }
+
+    private companion object {
+        val TYPES = listOf(SuperLyricData::class.java, SuperLyricLine::class.java, SuperLyricWord::class.java)
     }
 }

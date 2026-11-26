@@ -82,4 +82,11 @@ class FrameInvariantTest {
         assertThrows(WireFormatException::class.java) { Frame.decode(bytes) }
     }
 
+    @Test
+    fun frameWithoutKindIsRejected() {
+        val bytes = frame(0) { }
+
+        assertThrows(WireFormatException::class.java) { Frame.decode(bytes) }
+    }
+
 }
