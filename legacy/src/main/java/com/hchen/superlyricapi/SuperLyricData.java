@@ -19,9 +19,10 @@ import android.util.Log;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.annotation.RestrictTo;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
@@ -37,7 +38,6 @@ import java.util.Objects;
  * {@link com.hchen.superlyricapi.model.Lyric}。
  */
 @Deprecated(since = "4.0")
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class SuperLyricData implements Parcelable {
     private static final String TAG = "SuperLyricData";
 
@@ -165,6 +165,23 @@ public class SuperLyricData implements Parcelable {
     }
 
     /**
+     * 是否存在 Base64 Icon 数据
+     *
+     * @deprecated
+     */
+    @Deprecated(since = "1.8")
+    public boolean hasBase64Icon() {
+        return Objects.nonNull(base64Icon);
+    }
+
+    /**
+     * 是否存在附加数据
+     */
+    public boolean hasExtra() {
+        return Objects.nonNull(extra);
+    }
+
+    /**
      * 是否存在全量歌词数据
      */
     public boolean hasAllLyrics() {
@@ -229,6 +246,25 @@ public class SuperLyricData implements Parcelable {
         return this;
     }
 
+    @Deprecated(since = "1.8")
+    public SuperLyricData setBase64Icon(String base64Icon) {
+        this.base64Icon = base64Icon;
+        return this;
+    }
+
+    public SuperLyricData setExtra(Bundle extra) {
+        if (this.extra == null) {
+            if (extra != null) {
+                this.extra = new Bundle(extra);
+            }
+        } else {
+            if (extra != null) {
+                this.extra.putAll(extra);
+            }
+        }
+        return this;
+    }
+
     @Nullable
     public String getTitle() {
         return title;
@@ -271,6 +307,17 @@ public class SuperLyricData implements Parcelable {
         return null;
     }
 
+    @Nullable
+    @Deprecated(since = "1.8")
+    public String getBase64Icon() {
+        return base64Icon;
+    }
+
+    @Nullable
+    public Bundle getExtra() {
+        return extra;
+    }
+
     public SuperLyricData setAllLyrics(@Nullable SuperLyricLine[] allLyrics) {
         this.allLyrics = allLyrics;
         return this;
@@ -288,6 +335,18 @@ public class SuperLyricData implements Parcelable {
     @Nullable
     public SuperLyricLine[] getAllLyrics() {
         return allLyrics;
+    }
+
+    @NonNull
+    public List<SuperLyricLine> getAllLyricsList() {
+        if (allLyrics == null || allLyrics.length == 0) {
+            return Collections.emptyList();
+        }
+        return Arrays.asList(allLyrics);
+    }
+
+    public int getAllLyricsCount() {
+        return allLyrics != null ? allLyrics.length : 0;
     }
 
     /**
@@ -348,10 +407,70 @@ public class SuperLyricData implements Parcelable {
     }
 
     /**
+     * 获取指定下标的歌词行
+     *
+     * @param index 下标，从 0 开始
+     * @return 对应歌词行，若越界或无全量歌词则返回 null
+     */
+    @Nullable
+    public SuperLyricLine getLyricAt(int index) {
+        if (allLyrics != null && index >= 0 && index < allLyrics.length) {
+            return allLyrics[index];
+        }
+        return null;
+    }
+
+    /**
+     * 当前行之前的歌词行
+     */
+    @NonNull
+    public List<SuperLyricLine> getPlayedLyrics() {
+        if (allLyrics == null || allLyrics.length == 0 || currentLyricIndex <= 0) {
+            return Collections.emptyList();
+        }
+        int endIndex = Math.min(currentLyricIndex, allLyrics.length);
+        List<SuperLyricLine> played = new ArrayList<>(endIndex);
+        for (int i = 0; i < endIndex; i++) {
+            played.add(allLyrics[i]);
+        }
+        return played;
+    }
+
+    /**
+     * 当前行之后的歌词行
+     */
+    @NonNull
+    public List<SuperLyricLine> getUpcomingLyrics() {
+        if (allLyrics == null || allLyrics.length == 0 || currentLyricIndex < 0 || currentLyricIndex >= allLyrics.length - 1) {
+            return Collections.emptyList();
+        }
+        int startIndex = currentLyricIndex + 1;
+        List<SuperLyricLine> upcoming = new ArrayList<>(allLyrics.length - startIndex);
+        for (int i = startIndex; i < allLyrics.length; i++) {
+            upcoming.add(allLyrics[i]);
+        }
+        return upcoming;
+    }
+
+    /**
      * 是否为全量数据包
      */
     public boolean isFullPayload() {
         return hasAllLyrics();
+    }
+
+    /**
+     * 是否为点位数据包，不含全量歌词
+     */
+    public boolean isDeltaPayload() {
+        return !hasAllLyrics() && (hasCurrentLyricIndex() || hasLyric() || hasPosition());
+    }
+
+    /**
+     * 是否为停止或空包
+     */
+    public boolean isStopPayload() {
+        return !hasAllLyrics() && !isDeltaPayload();
     }
 
     @NonNull

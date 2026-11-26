@@ -22,4 +22,5 @@ dependencyResolutionManagement {
 rootProject.name = "SuperLyricApi"
 include ':app'
 include ':api'
+include ':legacy'
 include ':hidden-api'

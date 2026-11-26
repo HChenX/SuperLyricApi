@@ -1,0 +1,92 @@
+plugins {
+    alias(libs.plugins.android.library)
+    id 'maven-publish'
+}
+
+def apiVersionName = property('superlyricapi.versionName')
+
+android {
+    namespace = 'com.hchen.superlyricapi.legacy'
+    compileSdk {
+        version = release(37)
+    }
+
+    defaultConfig {
+        minSdk = 26
+        targetSdk = 37
+
+        consumerProguardFiles 'consumer-rules.pro'
+        aarMetadata {
+            minCompileSdk = 26
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled = false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
+    }
+
+    testOptions {
+        unitTests {
+            returnDefaultValues = true
+        }
+    }
+
+    publishing {
+        singleVariant("release") {
+            withSourcesJar()
+        }
+    }
+
+    buildFeatures {
+        aidl = true
+    }
+}
+
+dependencies {
+    api libs.annotation
+    testImplementation libs.junit
+}
+
+afterEvaluate {
+    publishing {
+        publications {
+            release(MavenPublication) {
+                from components.release
+                groupId = 'com.github.HChenX'
+                artifactId = 'SuperLyricApiLegacy'
+                version = apiVersionName
+
+                pom {
+                    name = 'SuperLyricApiLegacy'
+                    description = 'SuperLyricApi 的 3.x 兼容模型，仅服务端与兼容层使用'
+                    url = 'https://github.com/HChenX/SuperLyricApi'
+                    packaging = 'aar'
+                    licenses {
+                        license {
+                            name = 'GNU Lesser General Public License v2.1 or later'
+                            url = 'https://www.gnu.org/licenses/lgpl-2.1.txt'
+                        }
+                    }
+                    developers {
+                        developer {
+                            id = 'HChenX'
+                            name = '焕晨HChen'
+                        }
+                    }
+                    scm {
+                        connection = 'scm:git:https://github.com/HChenX/SuperLyricApi.git'
+                        developerConnection = 'scm:git:ssh://git@github.com/HChenX/SuperLyricApi.git'
+                        url = 'https://github.com/HChenX/SuperLyricApi'
+                    }
+                }
+            }
+        }
+    }
+}

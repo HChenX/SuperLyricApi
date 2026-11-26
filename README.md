@@ -36,6 +36,8 @@ dependencies {
 
 AAR 自带 `consumer-rules.pro`，宿主不需要额外规则。
 
+工程发布两个产物：`SuperLyricApi` 是宿主唯一需要依赖的入口；`SuperLyricApiLegacy` 保存 3.x 数据模型与对应 AIDL，由 `SuperLyricApi` 以 runtime 依赖带入，宿主编译期看不到，也不要手动引用或排除。
+
 ## 发布端
 
 Kotlin：
@@ -192,6 +194,8 @@ SuperLyric.receiver().unregister(listener);
 | 5.0 | 3.x | 发布转换为 3.x 格式，接收转换回 4.0 模型，`RegisterResult` 为 `UNCONFIRMED` |
 
 `serverApiVersion()` 返回 0 表示 3.x 服务端、服务不可用或调用方未授权。
+
+3.x 数据模型位于 `SuperLyricApiLegacy`，只由兼容层与服务端使用，属于冻结代码：不新增能力，也不删除旧成员。
 
 ## 扩展字段
 

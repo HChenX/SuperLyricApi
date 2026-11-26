@@ -4,9 +4,6 @@
 # com.hchen.superlyricapi.LyricListener
 # com.hchen.superlyricapi.LyricView
 # com.hchen.superlyricapi.SessionSnapshot
-# com.hchen.superlyricapi.SuperLyricData
-# com.hchen.superlyricapi.SuperLyricLine
-# com.hchen.superlyricapi.SuperLyricWord
 # com.hchen.superlyricapi.model.Lyric
 # com.hchen.superlyricapi.model.Line
 # com.hchen.superlyricapi.model.Word
@@ -118,82 +115,6 @@ com.hchen.superlyricapi.SuperLyric#isAvailable():boolean
 com.hchen.superlyricapi.SuperLyric#publisher():com.hchen.superlyricapi.Publisher
 com.hchen.superlyricapi.SuperLyric#receiver():com.hchen.superlyricapi.Receiver
 com.hchen.superlyricapi.SuperLyric#serverApiVersion():int
-com.hchen.superlyricapi.SuperLyricData#<init>()
-com.hchen.superlyricapi.SuperLyricData#CREATOR:android.os.Parcelable$Creator
-com.hchen.superlyricapi.SuperLyricData#describeContents():int
-com.hchen.superlyricapi.SuperLyricData#equals(java.lang.Object):boolean
-com.hchen.superlyricapi.SuperLyricData#getAlbum():java.lang.String
-com.hchen.superlyricapi.SuperLyricData#getAllLyrics():[Lcom.hchen.superlyricapi.SuperLyricLine;
-com.hchen.superlyricapi.SuperLyricData#getArtist():java.lang.String
-com.hchen.superlyricapi.SuperLyricData#getCurrentLyricIndex():int
-com.hchen.superlyricapi.SuperLyricData#getDuration():long
-com.hchen.superlyricapi.SuperLyricData#getLyric():com.hchen.superlyricapi.SuperLyricLine
-com.hchen.superlyricapi.SuperLyricData#getLyricId():java.lang.String
-com.hchen.superlyricapi.SuperLyricData#getPosition():long
-com.hchen.superlyricapi.SuperLyricData#getSecondary():com.hchen.superlyricapi.SuperLyricLine
-com.hchen.superlyricapi.SuperLyricData#getTitle():java.lang.String
-com.hchen.superlyricapi.SuperLyricData#getTranslation():com.hchen.superlyricapi.SuperLyricLine
-com.hchen.superlyricapi.SuperLyricData#hasAlbum():boolean
-com.hchen.superlyricapi.SuperLyricData#hasAllLyrics():boolean
-com.hchen.superlyricapi.SuperLyricData#hasArtist():boolean
-com.hchen.superlyricapi.SuperLyricData#hasCurrentLyricIndex():boolean
-com.hchen.superlyricapi.SuperLyricData#hasDuration():boolean
-com.hchen.superlyricapi.SuperLyricData#hasLyric():boolean
-com.hchen.superlyricapi.SuperLyricData#hasLyricId():boolean
-com.hchen.superlyricapi.SuperLyricData#hasPosition():boolean
-com.hchen.superlyricapi.SuperLyricData#hasSecondary():boolean
-com.hchen.superlyricapi.SuperLyricData#hasTitle():boolean
-com.hchen.superlyricapi.SuperLyricData#hasTranslation():boolean
-com.hchen.superlyricapi.SuperLyricData#hashCode():int
-com.hchen.superlyricapi.SuperLyricData#isFullPayload():boolean
-com.hchen.superlyricapi.SuperLyricData#setAlbum(java.lang.String):com.hchen.superlyricapi.SuperLyricData
-com.hchen.superlyricapi.SuperLyricData#setAllLyrics([Lcom.hchen.superlyricapi.SuperLyricLine;):com.hchen.superlyricapi.SuperLyricData
-com.hchen.superlyricapi.SuperLyricData#setAllLyrics(java.util.List):com.hchen.superlyricapi.SuperLyricData
-com.hchen.superlyricapi.SuperLyricData#setArtist(java.lang.String):com.hchen.superlyricapi.SuperLyricData
-com.hchen.superlyricapi.SuperLyricData#setCurrentLyricIndex(int):com.hchen.superlyricapi.SuperLyricData
-com.hchen.superlyricapi.SuperLyricData#setDuration(long):com.hchen.superlyricapi.SuperLyricData
-com.hchen.superlyricapi.SuperLyricData#setLyric(com.hchen.superlyricapi.SuperLyricLine):com.hchen.superlyricapi.SuperLyricData
-com.hchen.superlyricapi.SuperLyricData#setLyricId(java.lang.String):com.hchen.superlyricapi.SuperLyricData
-com.hchen.superlyricapi.SuperLyricData#setPosition(long):com.hchen.superlyricapi.SuperLyricData
-com.hchen.superlyricapi.SuperLyricData#setSecondary(com.hchen.superlyricapi.SuperLyricLine):com.hchen.superlyricapi.SuperLyricData
-com.hchen.superlyricapi.SuperLyricData#setTitle(java.lang.String):com.hchen.superlyricapi.SuperLyricData
-com.hchen.superlyricapi.SuperLyricData#setTranslation(com.hchen.superlyricapi.SuperLyricLine):com.hchen.superlyricapi.SuperLyricData
-com.hchen.superlyricapi.SuperLyricData#toString():java.lang.String
-com.hchen.superlyricapi.SuperLyricData#writeToParcel(android.os.Parcel,int):void
-com.hchen.superlyricapi.SuperLyricLine#<init>(java.lang.String)
-com.hchen.superlyricapi.SuperLyricLine#<init>(java.lang.String,[Lcom.hchen.superlyricapi.SuperLyricWord;,java.lang.String,java.lang.String,long,long)
-com.hchen.superlyricapi.SuperLyricLine#<init>(java.lang.String,[Lcom.hchen.superlyricapi.SuperLyricWord;,java.lang.String,long,long)
-com.hchen.superlyricapi.SuperLyricLine#<init>(java.lang.String,[Lcom.hchen.superlyricapi.SuperLyricWord;,long)
-com.hchen.superlyricapi.SuperLyricLine#<init>(java.lang.String,[Lcom.hchen.superlyricapi.SuperLyricWord;,long,long)
-com.hchen.superlyricapi.SuperLyricLine#<init>(java.lang.String,long)
-com.hchen.superlyricapi.SuperLyricLine#<init>(java.lang.String,long,long)
-com.hchen.superlyricapi.SuperLyricLine#CREATOR:android.os.Parcelable$Creator
-com.hchen.superlyricapi.SuperLyricLine#describeContents():int
-com.hchen.superlyricapi.SuperLyricLine#equals(java.lang.Object):boolean
-com.hchen.superlyricapi.SuperLyricLine#getEndTime():long
-com.hchen.superlyricapi.SuperLyricLine#getSecondary():java.lang.String
-com.hchen.superlyricapi.SuperLyricLine#getStartTime():long
-com.hchen.superlyricapi.SuperLyricLine#getText():java.lang.String
-com.hchen.superlyricapi.SuperLyricLine#getTranslation():java.lang.String
-com.hchen.superlyricapi.SuperLyricLine#getWords():[Lcom.hchen.superlyricapi.SuperLyricWord;
-com.hchen.superlyricapi.SuperLyricLine#hasSecondary():boolean
-com.hchen.superlyricapi.SuperLyricLine#hasTranslation():boolean
-com.hchen.superlyricapi.SuperLyricLine#hashCode():int
-com.hchen.superlyricapi.SuperLyricLine#setSecondary(java.lang.String):com.hchen.superlyricapi.SuperLyricLine
-com.hchen.superlyricapi.SuperLyricLine#setTranslation(java.lang.String):com.hchen.superlyricapi.SuperLyricLine
-com.hchen.superlyricapi.SuperLyricLine#toString():java.lang.String
-com.hchen.superlyricapi.SuperLyricLine#writeToParcel(android.os.Parcel,int):void
-com.hchen.superlyricapi.SuperLyricWord#<init>(java.lang.String,long)
-com.hchen.superlyricapi.SuperLyricWord#<init>(java.lang.String,long,long)
-com.hchen.superlyricapi.SuperLyricWord#CREATOR:android.os.Parcelable$Creator
-com.hchen.superlyricapi.SuperLyricWord#describeContents():int
-com.hchen.superlyricapi.SuperLyricWord#equals(java.lang.Object):boolean
-com.hchen.superlyricapi.SuperLyricWord#getEndTime():long
-com.hchen.superlyricapi.SuperLyricWord#getStartTime():long
-com.hchen.superlyricapi.SuperLyricWord#getWord():java.lang.String
-com.hchen.superlyricapi.SuperLyricWord#hashCode():int
-com.hchen.superlyricapi.SuperLyricWord#toString():java.lang.String
-com.hchen.superlyricapi.SuperLyricWord#writeToParcel(android.os.Parcel,int):void
 com.hchen.superlyricapi.model.Line#<init>(java.lang.String,long,long)
 com.hchen.superlyricapi.model.Line#<init>(java.lang.String,long,long,java.util.List,java.lang.String,java.lang.String)
 com.hchen.superlyricapi.model.Line#equals(java.lang.Object):boolean

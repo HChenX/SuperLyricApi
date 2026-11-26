@@ -50,10 +50,6 @@ public class PublicSurfaceTest {
         ROOT_PACKAGE + ".LyricListener",
         ROOT_PACKAGE + ".LyricView",
         ROOT_PACKAGE + ".SessionSnapshot",
-        // 3.x 数据模型，服务端使用
-        ROOT_PACKAGE + ".SuperLyricData",
-        ROOT_PACKAGE + ".SuperLyricLine",
-        ROOT_PACKAGE + ".SuperLyricWord",
         // 歌词模型
         ROOT_PACKAGE + ".model.Lyric",
         ROOT_PACKAGE + ".model.Line",

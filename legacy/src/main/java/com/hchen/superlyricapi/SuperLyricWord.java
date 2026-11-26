@@ -14,7 +14,6 @@ import android.os.Parcel;
 import android.os.Parcelable;
 
 import androidx.annotation.NonNull;
-import androidx.annotation.RestrictTo;
 
 import java.util.Objects;
 import java.util.Optional;
@@ -27,7 +26,6 @@ import java.util.Optional;
  * {@link com.hchen.superlyricapi.model.Word}。parcel 布局已冻结。
  */
 @Deprecated(since = "4.0")
-@RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 public class SuperLyricWord implements Parcelable {
     /**
      * 单词文本。
@@ -72,7 +70,8 @@ public class SuperLyricWord implements Parcelable {
         return word;
     }
 
-    long getDelay() {
+    @Deprecated(since = "2.7")
+    public long getDelay() {
         if (delay != 0L) {
             return delay;
         }

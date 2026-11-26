@@ -27,10 +27,10 @@ jobs:
         run: chmod +x gradlew
 
       - name: Unit tests
-        run: ./gradlew :api:test --stacktrace
+        run: ./gradlew :api:test :legacy:test --stacktrace
 
       - name: Assemble with R8
-        run: ./gradlew :api:assembleRelease :app:assembleRelease --stacktrace
+        run: ./gradlew :api:assembleRelease :legacy:assembleRelease :app:assembleRelease --stacktrace
 
       - name: Lint
-        run: ./gradlew :api:lintRelease --stacktrace
+        run: ./gradlew :api:lintRelease :legacy:lintRelease --stacktrace

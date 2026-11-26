@@ -36,6 +36,8 @@ dependencies {
 
 The AAR ships its own `consumer-rules.pro`; hosts need no extra rules.
 
+Two artifacts are published: `SuperLyricApi` is the only entry point hosts depend on, and `SuperLyricApiLegacy` keeps the 3.x model and its AIDL. The latter arrives as a runtime dependency, is invisible to hosts at compile time and must not be referenced or excluded by hand.
+
 ## Publisher
 
 Kotlin:
@@ -192,6 +194,8 @@ The codec is hand written and does not use annotations or reflection, so hosts n
 | 5.0 | 3.x | publishing is projected to 3.x, receiving is lifted back, `RegisterResult` is `UNCONFIRMED` |
 
 `serverApiVersion()` returns 0 for a 3.x service, an unavailable service or a denied caller.
+
+The 3.x model lives in `SuperLyricApiLegacy` and is used only by the compatibility layer and the service. It is frozen: no new features and no removed members.
 
 ## Extending fields
 
