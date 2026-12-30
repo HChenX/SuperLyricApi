@@ -106,6 +106,15 @@ tasks.named('check') {
     dependsOn verifyReleaseAar, verifyReleasePom
 }
 
+// AGP 会为 parcelable 声明 SuperLyricData.aidl 生成同名 0 字节占位文件，打包源码时排除它。
+tasks.matching { it.name == 'sourceReleaseJar' }.configureEach {
+    eachFile { details ->
+        if (details.file.length() == 0L && details.path == 'com/hchen/superlyricapi/SuperLyricData.java') {
+            details.exclude()
+        }
+    }
+}
+
 afterEvaluate {
     publishing {
         publications {

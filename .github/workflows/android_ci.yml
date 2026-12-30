@@ -29,5 +29,5 @@ jobs:
       - name: Unit tests and invariants
         run: ./gradlew :api:check :legacy:check --stacktrace
 
-      - name: Assemble with R8
-        run: ./gradlew :api:assembleRelease :legacy:assembleRelease :app:assembleRelease --stacktrace
+      - name: Assemble with R8 and publish locally
+        run: ./gradlew :api:assembleRelease :legacy:assembleRelease :app:assembleRelease :api:publishToMavenLocal :legacy:publishToMavenLocal --stacktrace
