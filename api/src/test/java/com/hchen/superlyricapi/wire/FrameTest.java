@@ -11,9 +11,11 @@
 package com.hchen.superlyricapi.wire;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 import com.hchen.superlyricapi.model.Line;
 import com.hchen.superlyricapi.model.Lyric;
@@ -31,7 +33,7 @@ public class FrameTest {
     private static Lyric sampleLyric() {
         return new Lyric("song-1", "Title", "Artist", "Album", 180_000L, Arrays.asList(
             new Line("first", 0, 1000),
-            new Line("second", 1000, 2000)));
+            new Line("second", 1000, 2000, null, null, null, true)));
     }
 
     @Test
@@ -45,7 +47,9 @@ public class FrameTest {
         assertNotNull(decoded.getDoc());
         assertEquals("song-1", decoded.getDoc().getId());
         assertEquals(2, decoded.getDoc().getLineCount());
+        assertFalse(decoded.getDoc().getLines().get(0).isDuet());
         assertEquals("second", decoded.getDoc().getLines().get(1).getText());
+        assertTrue(decoded.getDoc().getLines().get(1).isDuet());
         assertEquals(1.25f, decoded.getState().getSpeed(), 0.0001f);
         assertEquals(PlaybackState.PLAYING, decoded.getState().getState());
     }

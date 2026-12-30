@@ -21,38 +21,32 @@ import java.util.List;
 import java.util.concurrent.Executors;
 
 /**
- * SuperLyricApi 使用示例。
- *
- * @author 焕晨HChen
+ * Java 用法示例。
  */
 public class SuperLyricDemo {
-    /**
-     * 接收端示例，阻塞调用放在后台线程。
-     */
+
     public static void receiverDemo() {
         var worker = Executors.newSingleThreadExecutor();
         worker.execute(() -> {
             SuperLyric.receiver().register(new LyricListener() {
                 @Override
                 public void onLyric(LyricView view) {
-                    Lyric doc = view.getLyric();
                     Line line = view.getLine();
                     if (line != null) {
+                        boolean duet = line.isDuet();
                         List<Word> words = line.getWords();
                     }
 
-                    // 快照之后用单调时钟外推进度
                     long now = view.positionAt();
                     Receiver.Stats stats = SuperLyric.receiver().stats();
                 }
 
                 @Override
                 public void onStop(Stop stop) {
-                    // 原因：STOPPED / ERROR / PROCESS_DIED / CLEARED，暂停不触发
+                    StopReasonPlaceholder.consume(stop);
                 }
             });
 
-            // 冷启动时主动获取：Active、Ended、Idle、Unavailable
             SessionSnapshot snapshot = SuperLyric.receiver().latest();
             if (snapshot instanceof SessionSnapshot.Active active) {
                 LyricView current = active.getView();
@@ -63,9 +57,6 @@ public class SuperLyricDemo {
         worker.shutdown();
     }
 
-    /**
-     * 发布端示例，阻塞调用放在后台线程。
-     */
     public static void publisherDemo() {
         var worker = Executors.newSingleThreadExecutor();
         worker.execute(() -> {
@@ -80,7 +71,7 @@ public class SuperLyricDemo {
                 Arrays.asList(new Word("你好", 0, 400), new Word("世界", 400, 900)),
                 "Hello World",
                 "Ni Hao Shi Jie"));
-            lines.add(new Line("下一句歌词", 900, 2000, null, "Next Line", null));
+            lines.add(new Line("对唱副声部", 900, 2000, null, "Duet line", null, true));
 
             Lyric doc = new Lyric("song_1001", "歌曲标题", "艺术家名称", "专辑名称", 180_000L, lines);
 
@@ -89,9 +80,15 @@ public class SuperLyricDemo {
                 // SERVICE_UNAVAILABLE、PAYLOAD_TOO_LARGE、REJECTED_*、UNCONFIRMED
             }
 
-            // 切歌时再次调用 publish；仅在需要立即清除时调用 clear()
             Publisher.PublishResult cleared = SuperLyric.publisher().clear();
         });
         worker.shutdown();
+    }
+
+    private static final class StopReasonPlaceholder {
+        static void consume(Stop stop) {
+            stop.getReason();
+            stop.getPublisher();
+        }
     }
 }

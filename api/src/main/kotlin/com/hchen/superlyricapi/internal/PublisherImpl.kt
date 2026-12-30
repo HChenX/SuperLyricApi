@@ -13,36 +13,35 @@ package com.hchen.superlyricapi.internal
 import android.os.RemoteException
 import android.os.TransactionTooLargeException
 import com.hchen.superlyricapi.Publisher
+import com.hchen.superlyricapi.Publisher.PublishResult
 import com.hchen.superlyricapi.model.Lyric
 
-/**
- * [Publisher] 的实现。
- */
 internal object PublisherImpl : Publisher {
 
-    override fun publish(lyric: Lyric): Publisher.PublishResult {
-        require(lyric.title.isNotBlank()) {
-            "title is required and must not be blank, id=${lyric.id}"
-        }
+    override fun publish(lyric: Lyric): PublishResult {
+        require(lyric.title.isNotBlank()) { "title must not be blank (id=${lyric.id})" }
 
-        val transport = BinderHub.transport() ?: return Publisher.PublishResult.SERVICE_UNAVAILABLE
+        val transport = BinderHub.transport() ?: return PublishResult.SERVICE_UNAVAILABLE
         return try {
-            Publisher.PublishResult.fromCode(transport.publish(lyric))
+            publishResultOf(transport.publish(lyric))
         } catch (_: TransactionTooLargeException) {
-            Publisher.PublishResult.PAYLOAD_TOO_LARGE
+            PublishResult.PAYLOAD_TOO_LARGE
         } catch (_: RemoteException) {
             BinderHub.reset()
-            Publisher.PublishResult.SERVICE_UNAVAILABLE
+            PublishResult.SERVICE_UNAVAILABLE
         }
     }
 
-    override fun clear(): Publisher.PublishResult {
-        val transport = BinderHub.transport() ?: return Publisher.PublishResult.SERVICE_UNAVAILABLE
+    override fun clear(): PublishResult {
+        val transport = BinderHub.transport() ?: return PublishResult.SERVICE_UNAVAILABLE
         return try {
-            Publisher.PublishResult.fromCode(transport.clear())
+            publishResultOf(transport.clear())
         } catch (_: RemoteException) {
             BinderHub.reset()
-            Publisher.PublishResult.SERVICE_UNAVAILABLE
+            PublishResult.SERVICE_UNAVAILABLE
         }
     }
+
+    private fun publishResultOf(code: Int): PublishResult =
+        PublishResult.entries.firstOrNull { it.code == code } ?: PublishResult.REJECTED
 }

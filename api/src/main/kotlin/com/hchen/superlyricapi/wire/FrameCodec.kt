@@ -14,9 +14,6 @@ import com.hchen.superlyricapi.model.Lyric
 import com.hchen.superlyricapi.model.State
 import com.hchen.superlyricapi.model.Stop
 
-/**
- * [Frame] 的线上编解码。
- */
 internal object FrameCodec : WireStruct<Frame> {
     private const val FIELD_COUNT = 5
     private const val KIND = 1
@@ -54,7 +51,6 @@ internal object FrameCodec : WireStruct<Frame> {
                 PUBLISHER -> publisher = stringOrNull(tag)
             }
         }
-        // 缺 KIND 是格式错误，kind 为 null 只表示枚举名未知
         if (!hasKind) throw WireFormatException("Frame without kind")
         return Frame.of(kind, doc, state, stop, publisher)
     }

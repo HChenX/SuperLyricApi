@@ -16,18 +16,14 @@ private const val MAX_FIELDS = 4096
 /** 列表元素数上限。 */
 private const val MAX_ELEMENTS = 1 shl 20
 
-/**
- * 一个可编解码的线上结构体。
- */
+/** 可编解码的线上结构体。 */
 internal interface WireStruct<T> {
     fun write(writer: WireWriter, value: T)
 
     fun read(reader: WireReader): T
 }
 
-/**
- * 读取结构体的全部字段，未知字段按长度跳过。
- */
+/** 读取结构体的全部字段，未知字段按长度跳过。 */
 internal inline fun WireReader.readStructFields(readField: WireReader.(id: Int, tag: Int) -> Unit) {
     val count = readInt()
     if (count !in 0..MAX_FIELDS) throw WireFormatException("Bad field count: $count")
@@ -35,21 +31,19 @@ internal inline fun WireReader.readStructFields(readField: WireReader.(id: Int, 
     repeat(count) {
         val id = readInt()
         val tag = readByte()
-        val variable = WireTag.isVariable(tag)
-        val length = if (variable) readInt() else 0
-        if (length < 0) throw WireFormatException("Negative field length: $length")
+        val fieldSize = if (WireTag.isVariable(tag)) readInt() else WireTag.fixedSize(tag)
+        if (fieldSize < 0 || fieldSize > remaining) {
+            throw WireFormatException("Illegal field length $fieldSize for field $id")
+        }
 
-        val start = position()
+        val end = position + fieldSize
         readField(id, tag)
-        val end = start + if (variable) length else WireTag.fixedSize(tag)
-        if (position() > end) throw WireFormatException("Field $id overruns its length")
-        position(end)
+        if (position > end) throw WireFormatException("Field $id overruns its length")
+        position = end
     }
 }
 
-/**
- * 写入一个字段，变长类型自动回填长度。
- */
+/** 写入一个字段，变长类型自动回填长度。 */
 internal inline fun WireWriter.writeField(id: Int, tag: Int, write: WireWriter.() -> Unit) {
     writeInt(id)
     writeByte(tag)
@@ -58,11 +52,15 @@ internal inline fun WireWriter.writeField(id: Int, tag: Int, write: WireWriter.(
         return
     }
 
-    val lengthAt = position()
+    val lengthAt = position
     writeInt(0)
-    val start = position()
+    val start = position
     write()
-    patchInt(lengthAt, position() - start)
+    patchInt(lengthAt, position - start)
+}
+
+internal fun WireWriter.writeBoolField(id: Int, value: Boolean) {
+    writeField(id, WireTag.BOOL) { writeBool(value) }
 }
 
 internal fun WireWriter.writeStringField(id: Int, value: String?) {
@@ -99,18 +97,23 @@ internal fun <T> WireWriter.writeStructListField(id: Int, values: List<T>?, code
         writeInt(values.size)
         for (value in values) {
             writeByte(WireTag.STRUCT)
-            val lengthAt = position()
+            val lengthAt = position
             writeInt(0)
-            val start = position()
+            val start = position
             codec.write(this, value)
-            patchInt(lengthAt, position() - start)
+            patchInt(lengthAt, position - start)
         }
     }
 }
 
 /** 校验字段类型与声明一致。 */
 internal fun WireReader.requireTag(tag: Int, expected: Int) {
-    if (tag != expected) throw WireFormatException("Field type $tag does not match $expected at ${position()}")
+    if (tag != expected) throw WireFormatException("Field type $tag does not match $expected at $position")
+}
+
+internal fun WireReader.boolValue(tag: Int): Boolean {
+    requireTag(tag, WireTag.BOOL)
+    return readBool()
 }
 
 internal fun WireReader.stringValue(tag: Int): String {
@@ -162,13 +165,12 @@ internal fun <T> WireReader.structListOrNull(tag: Int, codec: WireStruct<T>): Li
         val elementTag = readByte()
         requireTag(elementTag, WireTag.STRUCT)
         val length = readInt()
-        if (length < 0) throw WireFormatException("Negative element length: $length")
+        if (length < 0 || length > remaining) throw WireFormatException("Illegal element length: $length")
 
-        val start = position()
+        val end = position + length
         values += codec.read(this)
-        val end = start + length
-        if (position() > end) throw WireFormatException("List element overruns its length")
-        position(end)
+        if (position > end) throw WireFormatException("List element overruns its length")
+        position = end
     }
     return values
 }

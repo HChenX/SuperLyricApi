@@ -49,4 +49,16 @@ class FrameSizeTest {
 
         assertThrows(FrameTooLargeException::class.java) { Frame.full(lyric, null).encode() }
     }
+
+    @Test
+    fun writerGrowsGeometricallyWithoutQuadraticCopy() {
+        val writer = WireWriter(64, Frame.MAX_SIZE)
+        val startedAt = System.nanoTime()
+        repeat(200_000) { writer.writeByte(it and 0xFF) }
+        val elapsedMs = (System.nanoTime() - startedAt) / 1_000_000
+
+        val bytes = writer.toByteArray()
+        assertTrue("200KB single-byte writes should finish fast, took $elapsedMs ms", elapsedMs < 500)
+        assertTrue(bytes.size == 200_000)
+    }
 }

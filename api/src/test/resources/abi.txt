@@ -16,7 +16,8 @@
 # com.hchen.superlyricapi.wire.WireFormatException
 com.hchen.superlyricapi.LyricListener#onLyric(com.hchen.superlyricapi.LyricView):void
 com.hchen.superlyricapi.LyricListener#onStop(com.hchen.superlyricapi.model.Stop):void
-com.hchen.superlyricapi.LyricView#Companion:com.hchen.superlyricapi.LyricView$Companion
+com.hchen.superlyricapi.LyricView#<init>(com.hchen.superlyricapi.model.Lyric,int,long,float,com.hchen.superlyricapi.model.PlaybackState,java.lang.String,long)
+com.hchen.superlyricapi.LyricView#equals(java.lang.Object):boolean
 com.hchen.superlyricapi.LyricView#getCapturedAtMs():long
 com.hchen.superlyricapi.LyricView#getIndex():int
 com.hchen.superlyricapi.LyricView#getLine():com.hchen.superlyricapi.model.Line
@@ -27,12 +28,12 @@ com.hchen.superlyricapi.LyricView#getPublisher():java.lang.String
 com.hchen.superlyricapi.LyricView#getSpeed():float
 com.hchen.superlyricapi.LyricView#getState():com.hchen.superlyricapi.model.PlaybackState
 com.hchen.superlyricapi.LyricView#getUpcoming():java.util.List
+com.hchen.superlyricapi.LyricView#hashCode():int
 com.hchen.superlyricapi.LyricView#positionAt():long
 com.hchen.superlyricapi.LyricView#positionAt(long):long
 com.hchen.superlyricapi.LyricView#toString():java.lang.String
 com.hchen.superlyricapi.Publisher#clear():com.hchen.superlyricapi.Publisher$PublishResult
 com.hchen.superlyricapi.Publisher#publish(com.hchen.superlyricapi.model.Lyric):com.hchen.superlyricapi.Publisher$PublishResult
-com.hchen.superlyricapi.Publisher$PublishResult#Companion:com.hchen.superlyricapi.Publisher$PublishResult$Companion
 com.hchen.superlyricapi.Publisher$PublishResult#OK:com.hchen.superlyricapi.Publisher$PublishResult
 com.hchen.superlyricapi.Publisher$PublishResult#PAYLOAD_TOO_LARGE:com.hchen.superlyricapi.Publisher$PublishResult
 com.hchen.superlyricapi.Publisher$PublishResult#REJECTED:com.hchen.superlyricapi.Publisher$PublishResult
@@ -42,12 +43,10 @@ com.hchen.superlyricapi.Publisher$PublishResult#REJECTED_QUOTA:com.hchen.superly
 com.hchen.superlyricapi.Publisher$PublishResult#REJECTED_TRACK_MISMATCH:com.hchen.superlyricapi.Publisher$PublishResult
 com.hchen.superlyricapi.Publisher$PublishResult#SERVICE_UNAVAILABLE:com.hchen.superlyricapi.Publisher$PublishResult
 com.hchen.superlyricapi.Publisher$PublishResult#UNCONFIRMED:com.hchen.superlyricapi.Publisher$PublishResult
-com.hchen.superlyricapi.Publisher$PublishResult#fromCode(int):com.hchen.superlyricapi.Publisher$PublishResult
 com.hchen.superlyricapi.Publisher$PublishResult#getCode():int
 com.hchen.superlyricapi.Publisher$PublishResult#getEntries():kotlin.enums.EnumEntries
 com.hchen.superlyricapi.Publisher$PublishResult#valueOf(java.lang.String):com.hchen.superlyricapi.Publisher$PublishResult
 com.hchen.superlyricapi.Publisher$PublishResult#values():[Lcom.hchen.superlyricapi.Publisher$PublishResult;
-com.hchen.superlyricapi.Publisher$PublishResult$Companion#fromCode(int):com.hchen.superlyricapi.Publisher$PublishResult
 com.hchen.superlyricapi.Receiver#isRegistered(com.hchen.superlyricapi.LyricListener):boolean
 com.hchen.superlyricapi.Receiver#latest():com.hchen.superlyricapi.SessionSnapshot
 com.hchen.superlyricapi.Receiver#register(com.hchen.superlyricapi.LyricListener):com.hchen.superlyricapi.Receiver$RegisterResult
@@ -60,24 +59,16 @@ com.hchen.superlyricapi.Receiver$DropReason#UNKNOWN_KIND:com.hchen.superlyricapi
 com.hchen.superlyricapi.Receiver$DropReason#getEntries():kotlin.enums.EnumEntries
 com.hchen.superlyricapi.Receiver$DropReason#valueOf(java.lang.String):com.hchen.superlyricapi.Receiver$DropReason
 com.hchen.superlyricapi.Receiver$DropReason#values():[Lcom.hchen.superlyricapi.Receiver$DropReason;
-com.hchen.superlyricapi.Receiver$RegisterResult#Companion:com.hchen.superlyricapi.Receiver$RegisterResult$Companion
 com.hchen.superlyricapi.Receiver$RegisterResult#OK:com.hchen.superlyricapi.Receiver$RegisterResult
 com.hchen.superlyricapi.Receiver$RegisterResult#REJECTED:com.hchen.superlyricapi.Receiver$RegisterResult
 com.hchen.superlyricapi.Receiver$RegisterResult#REJECTED_QUOTA:com.hchen.superlyricapi.Receiver$RegisterResult
 com.hchen.superlyricapi.Receiver$RegisterResult#SERVICE_UNAVAILABLE:com.hchen.superlyricapi.Receiver$RegisterResult
 com.hchen.superlyricapi.Receiver$RegisterResult#UNCONFIRMED:com.hchen.superlyricapi.Receiver$RegisterResult
-com.hchen.superlyricapi.Receiver$RegisterResult#fromCode(int):com.hchen.superlyricapi.Receiver$RegisterResult
 com.hchen.superlyricapi.Receiver$RegisterResult#getCode():int
 com.hchen.superlyricapi.Receiver$RegisterResult#getEntries():kotlin.enums.EnumEntries
 com.hchen.superlyricapi.Receiver$RegisterResult#valueOf(java.lang.String):com.hchen.superlyricapi.Receiver$RegisterResult
 com.hchen.superlyricapi.Receiver$RegisterResult#values():[Lcom.hchen.superlyricapi.Receiver$RegisterResult;
-com.hchen.superlyricapi.Receiver$RegisterResult$Companion#fromCode(int):com.hchen.superlyricapi.Receiver$RegisterResult
 com.hchen.superlyricapi.Receiver$Stats#<init>(long,long,com.hchen.superlyricapi.Receiver$DropReason,long)
-com.hchen.superlyricapi.Receiver$Stats#component1():long
-com.hchen.superlyricapi.Receiver$Stats#component2():long
-com.hchen.superlyricapi.Receiver$Stats#component3():com.hchen.superlyricapi.Receiver$DropReason
-com.hchen.superlyricapi.Receiver$Stats#component4():long
-com.hchen.superlyricapi.Receiver$Stats#copy(long,long,com.hchen.superlyricapi.Receiver$DropReason,long):com.hchen.superlyricapi.Receiver$Stats
 com.hchen.superlyricapi.Receiver$Stats#equals(java.lang.Object):boolean
 com.hchen.superlyricapi.Receiver$Stats#getDelivered():long
 com.hchen.superlyricapi.Receiver$Stats#getDropped():long
@@ -128,7 +119,10 @@ com.hchen.superlyricapi.SuperLyric$ServiceStatus#getEntries():kotlin.enums.EnumE
 com.hchen.superlyricapi.SuperLyric$ServiceStatus#valueOf(java.lang.String):com.hchen.superlyricapi.SuperLyric$ServiceStatus
 com.hchen.superlyricapi.SuperLyric$ServiceStatus#values():[Lcom.hchen.superlyricapi.SuperLyric$ServiceStatus;
 com.hchen.superlyricapi.model.Line#<init>(java.lang.String,long,long)
+com.hchen.superlyricapi.model.Line#<init>(java.lang.String,long,long,java.util.List)
+com.hchen.superlyricapi.model.Line#<init>(java.lang.String,long,long,java.util.List,java.lang.String)
 com.hchen.superlyricapi.model.Line#<init>(java.lang.String,long,long,java.util.List,java.lang.String,java.lang.String)
+com.hchen.superlyricapi.model.Line#<init>(java.lang.String,long,long,java.util.List,java.lang.String,java.lang.String,boolean)
 com.hchen.superlyricapi.model.Line#equals(java.lang.Object):boolean
 com.hchen.superlyricapi.model.Line#getEnd():long
 com.hchen.superlyricapi.model.Line#getPhonetic():java.lang.String
@@ -137,8 +131,10 @@ com.hchen.superlyricapi.model.Line#getText():java.lang.String
 com.hchen.superlyricapi.model.Line#getTranslation():java.lang.String
 com.hchen.superlyricapi.model.Line#getWords():java.util.List
 com.hchen.superlyricapi.model.Line#hashCode():int
+com.hchen.superlyricapi.model.Line#isDuet():boolean
 com.hchen.superlyricapi.model.Line#toString():java.lang.String
 com.hchen.superlyricapi.model.Lyric#<init>(java.lang.String,java.lang.String,java.lang.String,java.lang.String,long,java.util.List)
+com.hchen.superlyricapi.model.Lyric#equals(java.lang.Object):boolean
 com.hchen.superlyricapi.model.Lyric#getAlbum():java.lang.String
 com.hchen.superlyricapi.model.Lyric#getArtist():java.lang.String
 com.hchen.superlyricapi.model.Lyric#getDuration():long
@@ -146,6 +142,7 @@ com.hchen.superlyricapi.model.Lyric#getId():java.lang.String
 com.hchen.superlyricapi.model.Lyric#getLineCount():int
 com.hchen.superlyricapi.model.Lyric#getLines():java.util.List
 com.hchen.superlyricapi.model.Lyric#getTitle():java.lang.String
+com.hchen.superlyricapi.model.Lyric#hashCode():int
 com.hchen.superlyricapi.model.Lyric#indexAt(long):int
 com.hchen.superlyricapi.model.Lyric#toString():java.lang.String
 com.hchen.superlyricapi.model.PlaybackState#BUFFERING:com.hchen.superlyricapi.model.PlaybackState
@@ -165,6 +162,7 @@ com.hchen.superlyricapi.model.State#getPosition():long
 com.hchen.superlyricapi.model.State#getSpeed():float
 com.hchen.superlyricapi.model.State#getState():com.hchen.superlyricapi.model.PlaybackState
 com.hchen.superlyricapi.model.State#hashCode():int
+com.hchen.superlyricapi.model.State#toString():java.lang.String
 com.hchen.superlyricapi.model.Stop#<init>(java.lang.String,com.hchen.superlyricapi.model.StopReason)
 com.hchen.superlyricapi.model.Stop#<init>(java.lang.String,com.hchen.superlyricapi.model.StopReason,java.lang.String)
 com.hchen.superlyricapi.model.Stop#equals(java.lang.Object):boolean
@@ -205,7 +203,6 @@ com.hchen.superlyricapi.wire.Frame#toString():java.lang.String
 com.hchen.superlyricapi.wire.Frame$Companion#decode([B):com.hchen.superlyricapi.wire.Frame
 com.hchen.superlyricapi.wire.Frame$Companion#full(com.hchen.superlyricapi.model.Lyric,com.hchen.superlyricapi.model.State):com.hchen.superlyricapi.wire.Frame
 com.hchen.superlyricapi.wire.Frame$Companion#full(com.hchen.superlyricapi.model.Lyric,com.hchen.superlyricapi.model.State,java.lang.String):com.hchen.superlyricapi.wire.Frame
-com.hchen.superlyricapi.wire.Frame$Companion#of$api(com.hchen.superlyricapi.wire.Frame$Kind,com.hchen.superlyricapi.model.Lyric,com.hchen.superlyricapi.model.State,com.hchen.superlyricapi.model.Stop,java.lang.String):com.hchen.superlyricapi.wire.Frame
 com.hchen.superlyricapi.wire.Frame$Companion#state(com.hchen.superlyricapi.model.State):com.hchen.superlyricapi.wire.Frame
 com.hchen.superlyricapi.wire.Frame$Companion#state(com.hchen.superlyricapi.model.State,java.lang.String):com.hchen.superlyricapi.wire.Frame
 com.hchen.superlyricapi.wire.Frame$Companion#stop(com.hchen.superlyricapi.model.Stop):com.hchen.superlyricapi.wire.Frame

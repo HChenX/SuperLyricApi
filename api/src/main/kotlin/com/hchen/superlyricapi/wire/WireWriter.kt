@@ -11,20 +11,23 @@
 package com.hchen.superlyricapi.wire
 
 /**
- * 大端字节写入器，容量按需增长且不超过 [limit]。
+ * 大端字节写入器，容量按需倍增且不超过 [limit]。
  */
 internal class WireWriter(initialCapacity: Int = 256, private val limit: Int = Int.MAX_VALUE) {
     private var buffer = ByteArray(initialCapacity.coerceIn(1, limit))
     private var size = 0
 
+    val position: Int
+        get() = size
+
     private fun ensure(extra: Int) {
+        if (extra < 0 || extra > limit - size) throw FrameTooLargeException(size + extra)
         val needed = size + extra
         if (needed <= buffer.size) return
-        if (needed > limit) throw FrameTooLargeException(needed)
 
         var capacity = buffer.size
         while (capacity < needed) {
-            capacity = if (capacity >= needed / 2) needed else capacity shl 1
+            capacity = if (capacity > limit / 2) limit else capacity shl 1
         }
         buffer = buffer.copyOf(capacity)
     }
@@ -32,6 +35,10 @@ internal class WireWriter(initialCapacity: Int = 256, private val limit: Int = I
     fun writeByte(value: Int) {
         ensure(1)
         buffer[size++] = value.toByte()
+    }
+
+    fun writeBool(value: Boolean) {
+        writeByte(if (value) 1 else 0)
     }
 
     fun writeInt(value: Int) {
@@ -70,8 +77,6 @@ internal class WireWriter(initialCapacity: Int = 256, private val limit: Int = I
         buffer[offset + 2] = (value ushr 8).toByte()
         buffer[offset + 3] = value.toByte()
     }
-
-    fun position(): Int = size
 
     fun toByteArray(): ByteArray = buffer.copyOf(size)
 }

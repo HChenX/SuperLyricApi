@@ -13,6 +13,7 @@ package com.hchen.superlyricapi.internal
 import android.os.RemoteException
 import android.util.Log
 import com.hchen.superlyricapi.LyricView
+import com.hchen.superlyricapi.Receiver
 import com.hchen.superlyricapi.model.Lyric
 import com.hchen.superlyricapi.model.PlaybackState
 import com.hchen.superlyricapi.model.State
@@ -20,11 +21,12 @@ import com.hchen.superlyricapi.wire.Frame
 import com.hchen.superlyricapi.wire.WireFormatException
 
 /**
- * 合并 FULL 与 STATE 帧；缓存未命中时交给 [Background] 补拉，[resolve] 自身不发起 binder 调用。
+ * 合并 FULL 与 STATE 帧；缓存未命中时交给 [Background] 异步补拉，[resolve] 自身不发起 Binder 调用。
  */
 internal class LyricCache(
-    private val transport: Transport,
-    private val deliver: (LyricView) -> Unit,
+    val transport: Transport,
+    private val deliver: (LyricView) -> Unit = {},
+    private val onDrop: (Receiver.DropReason) -> Unit = {},
 ) {
     var doc: Lyric? = null
         private set
@@ -38,47 +40,48 @@ internal class LyricCache(
     private var healing = false
     private var version = 0L
 
-    fun resolve(frame: Frame?): LyricView? {
-        val source = frame ?: return null
-        synchronized(this) {
-            when (source.kind) {
-                null -> return null
-                Frame.Kind.STOP -> {
-                    clear()
+    fun resolve(frame: Frame): LyricView? = synchronized(this) {
+        when (frame.kind) {
+            null -> return null
+            Frame.Kind.STOP -> {
+                clearLocked()
+                return null
+            }
+
+            Frame.Kind.FULL -> {
+                publisher = frame.publisher ?: publisher
+                acceptFull(frame)
+            }
+
+            Frame.Kind.STATE -> {
+                val snapshot = frame.state ?: return null
+                if (!matches(snapshot)) {
+                    scheduleHeal(snapshot)
                     return null
                 }
-
-                Frame.Kind.FULL -> {
-                    publisher = source.publisher ?: publisher
-                    acceptFull(source)
-                }
-
-                Frame.Kind.STATE -> {
-                    val snapshot = source.state ?: return null
-                    if (!matches(snapshot)) {
-                        scheduleHeal(snapshot)
-                        return null
-                    }
-                    publisher = source.publisher ?: publisher
-                    apply(snapshot)
-                }
+                publisher = frame.publisher ?: publisher
+                apply(snapshot)
             }
-            version++
-            return build()
         }
+        version++
+        build()
     }
 
     fun clear() {
         synchronized(this) {
-            doc = null
-            index = -1
-            position = 0L
-            speed = 1f
-            state = null
-            publisher = null
-            capturedAtMs = 0L
-            version++
+            clearLocked()
         }
+    }
+
+    private fun clearLocked() {
+        doc = null
+        index = -1
+        position = 0L
+        speed = 1f
+        state = null
+        publisher = null
+        capturedAtMs = 0L
+        version++
     }
 
     private fun acceptFull(frame: Frame) {
@@ -98,14 +101,10 @@ internal class LyricCache(
 
     private fun matches(snapshot: State): Boolean {
         val current = doc ?: return false
-        // 帧未携带 id 时按当前曲目处理
         val id = snapshot.id ?: return true
         return id == current.id
     }
 
-    /**
-     * 安排一次补拉，同一时刻只允许一个任务。
-     */
     private fun scheduleHeal(snapshot: State) {
         if (healing) return
 
@@ -114,10 +113,9 @@ internal class LyricCache(
         Background.execute { heal(snapshot, expected) }
     }
 
-    /**
-     * 补拉完整文档；期间若有新帧落地则丢弃本次结果。
-     */
+    /** 补拉完整文档；期间若有新帧落地则放弃本次结果。 */
     private fun heal(snapshot: State, expected: Long) {
+        var dropReason = Receiver.DropReason.NO_SESSION
         val remote = try {
             transport.latest()
         } catch (e: RemoteException) {
@@ -125,27 +123,28 @@ internal class LyricCache(
             null
         } catch (e: WireFormatException) {
             Log.w(TAG, "Self-heal failed: ${e.message}")
+            dropReason = Receiver.DropReason.MALFORMED
             null
         }
 
+        var failed = false
         val view = synchronized(this) {
             healing = false
             if (version != expected) return@synchronized null
 
             val remoteDoc = remote?.doc
-            if (remote != null && remoteDoc != null
-                && (snapshot.id == null || snapshot.id == remoteDoc.id)
-            ) {
+            if (remoteDoc != null && (snapshot.id == null || snapshot.id == remoteDoc.id)) {
                 doc = remoteDoc
                 publisher = remote.publisher ?: publisher
-                apply(snapshot)
+                apply(remote.state ?: snapshot)
                 version++
                 build()
             } else {
+                failed = true
                 null
             }
         }
-        view?.let(deliver)
+        if (view != null) deliver(view) else if (failed) onDrop(dropReason)
     }
 
     private fun apply(snapshot: State) {
@@ -167,7 +166,7 @@ internal class LyricCache(
 
     private fun build(): LyricView? {
         val current = doc ?: return null
-        return LyricView.create(current, index, position, speed, state, publisher, capturedAtMs)
+        return LyricView(current, index, position, speed, state, publisher, capturedAtMs)
     }
 
     private companion object {

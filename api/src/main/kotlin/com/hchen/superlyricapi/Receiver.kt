@@ -11,6 +11,7 @@
 package com.hchen.superlyricapi
 
 import androidx.annotation.CheckResult
+import androidx.annotation.RestrictTo
 import androidx.annotation.WorkerThread
 
 /**
@@ -18,70 +19,50 @@ import androidx.annotation.WorkerThread
  */
 interface Receiver {
     /**
-     * 注册监听器，重复调用只会刷新服务端登记。
+     * 注册监听器，重复调用只刷新服务端登记。
      *
-     * 注册时若有在播会话，服务端立即推送一次 FULL；会话已结束则推送一次 STOP。
-     *
-     * @param listener 歌词回调
-     * @return 注册结果
+     * 注册时若有在播会话，服务端立即推送一次全量帧；会话已结束则推送停止事件。
      */
     @CheckResult
     @WorkerThread
     fun register(listener: LyricListener): RegisterResult
 
-    /**
-     * 移除指定监听器，移空后断开连接。
-     *
-     * @param listener 要移除的监听器
-     * @return 移除结果
-     */
+    /** 移除指定监听器，移空后断开连接。 */
     @CheckResult
     @WorkerThread
     fun unregister(listener: LyricListener): UnregisterResult
 
-    /**
-     * 移除全部监听器并断开连接。
-     *
-     * @return true 表示本地已断开连接
-     */
+    /** 移除全部监听器并断开连接，返回本地是否原本处于已连接状态。 */
     @CheckResult
     @WorkerThread
     fun unregisterAll(): Boolean
 
     /**
-     * 服务端是否仍持有该监听器，会阻塞在 binder 上。
+     * 查询服务端是否仍持有订阅，false 表示已移除或被服务端回收（需重新 [register]）。
      *
-     * false 表示本地已移除，或服务端已回收该订阅；后者需要重新 [register]。
-     *
-     * 4.0 服务端不支持该查询，此时返回本地登记状态。
-     *
-     * @param listener 要查询的监听器
-     * @return 服务端确认仍登记时为 true
+     * 4.0 服务端不支持该查询，返回本地状态。
      */
     @WorkerThread
     fun isRegistered(listener: LyricListener): Boolean
 
-    /**
-     * 主动拉取最近一次会话的状态，调用线程会阻塞在 binder 上。
-     *
-     * @return 会话快照
-     */
+    /** 主动拉取最近一次会话状态。不要轮询，也不要在回调里调用。 */
     @WorkerThread
     fun latest(): SessionSnapshot
 
     /** 当前进程自上次绑定以来的投递统计。 */
     fun stats(): Stats
 
-    /**
-     * 注册结果，未知码按 [REJECTED] 处理。
-     */
-    enum class RegisterResult(val code: Int) {
+    /** 注册结果，未知码按 [REJECTED] 处理。 */
+    enum class RegisterResult(
+        @get:RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+        val code: Int,
+    ) {
         OK(0),
 
         /** 服务端未安装或不可达 */
         SERVICE_UNAVAILABLE(1),
 
-        /** 服务端拒绝，未细分原因 */
+        /** 服务端拒绝（未细分原因） */
         REJECTED(2),
 
         /** 超出监听器配额 */
@@ -89,17 +70,9 @@ interface Receiver {
 
         /** 3.x 通道无返回值，无法确认服务端是否接纳 */
         UNCONFIRMED(4),
-        ;
-
-        companion object {
-            @JvmStatic
-            fun fromCode(code: Int): RegisterResult = entries.firstOrNull { it.code == code } ?: REJECTED
-        }
     }
 
-    /**
-     * 注销结果。
-     */
+    /** 注销结果。 */
     enum class UnregisterResult {
         /** 该监听器未注册 */
         NOT_REGISTERED,
@@ -111,9 +84,7 @@ interface Receiver {
         DISCONNECTED,
     }
 
-    /**
-     * 帧被丢弃的原因。
-     */
+    /** 帧被丢弃的原因。 */
     enum class DropReason {
         /** 帧无法解析或违反模型约束 */
         MALFORMED,
@@ -128,15 +99,35 @@ interface Receiver {
     /**
      * 投递统计，切换绑定时清零。
      *
-     * @param delivered 已投递的视图数量
-     * @param dropped 已丢弃的帧数量
-     * @param lastDrop 最近一次丢弃原因
-     * @param lastDeliveryAtMs 最近一次投递时刻，取自 SystemClock.elapsedRealtime()，0 表示尚未投递
+     * @property delivered 已投递的视图数量
+     * @property dropped 已丢弃的帧数量
+     * @property lastDrop 最近一次丢弃原因
+     * @property lastDeliveryAtMs 最近一次投递时刻（SystemClock.elapsedRealtime()），0 表示尚未投递
      */
-    data class Stats(
+    class Stats @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP) internal constructor(
         val delivered: Long,
         val dropped: Long,
         val lastDrop: DropReason?,
         val lastDeliveryAtMs: Long,
-    )
+    ) {
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is Stats) return false
+            return delivered == other.delivered &&
+                    dropped == other.dropped &&
+                    lastDrop == other.lastDrop &&
+                    lastDeliveryAtMs == other.lastDeliveryAtMs
+        }
+
+        override fun hashCode(): Int {
+            var result = delivered.hashCode()
+            result = 31 * result + dropped.hashCode()
+            result = 31 * result + (lastDrop?.hashCode() ?: 0)
+            result = 31 * result + lastDeliveryAtMs.hashCode()
+            return result
+        }
+
+        override fun toString(): String =
+            "Stats{delivered=$delivered, dropped=$dropped, lastDrop=$lastDrop, lastDeliveryAtMs=$lastDeliveryAtMs}"
+    }
 }

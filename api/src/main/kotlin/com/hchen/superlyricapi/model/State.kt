@@ -11,67 +11,47 @@
 package com.hchen.superlyricapi.model
 
 import androidx.annotation.RestrictTo
-import java.util.Objects
 
 /**
- * 播放状态快照，由系统生成。
+ * 播放状态快照，由服务端生成。
+ *
+ * @property id 曲目标识，未知时为 null
+ * @property index 当前行下标，-1 表示未知
+ * @property position 快照时刻的播放进度（毫秒）
+ * @property speed 播放倍速，<= 0 表示冻结或未知
+ * @property state 播放状态，null 表示未知
+ * @property capturedAtMs 快照时刻（SystemClock.elapsedRealtime()），0 表示未知
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-class State private constructor() {
-    /** 曲目标识，未知时为 null。 */
-    var id: String? = null
-        private set
-
-    /** 当前行下标，-1 表示未知。 */
-    var index: Int = -1
-        private set
-
-    /** 快照时刻的播放进度，毫秒。 */
-    var position: Long = 0L
-        private set
-
-    /** 播放倍速，小于等于 0 表示冻结或未知。 */
-    var speed: Float = 1f
-        private set
-
-    /** 播放状态，null 表示未知。 */
-    var state: PlaybackState? = null
-        private set
-
-    /** 快照时刻，取自 SystemClock.elapsedRealtime()，0 表示未知。 */
-    var capturedAtMs: Long = 0L
-        private set
-
-    /**
-     * @param id 曲目标识，未知时为 null
-     * @param index 当前行下标，-1 表示未知
-     * @param position 播放进度，毫秒
-     * @param speed 播放倍速
-     * @param state 播放状态
-     * @param capturedAtMs 快照时刻，取自 SystemClock.elapsedRealtime()，0 表示未知
-     */
-    constructor(
-        id: String?,
-        index: Int,
-        position: Long,
-        speed: Float,
-        state: PlaybackState?,
-        capturedAtMs: Long,
-    ) : this() {
-        this.id = id
-        this.index = index
-        this.position = position
-        this.speed = speed
-        this.state = state
-        this.capturedAtMs = capturedAtMs
-    }
-
+class State(
+    val id: String?,
+    val index: Int,
+    val position: Long,
+    val speed: Float,
+    val state: PlaybackState?,
+    val capturedAtMs: Long,
+) {
     override fun equals(other: Any?): Boolean {
+        if (this === other) return true
         if (other !is State) return false
-        return index == other.index && position == other.position &&
-                speed.compareTo(other.speed) == 0 && id == other.id &&
-                state == other.state && capturedAtMs == other.capturedAtMs
+        return index == other.index &&
+                position == other.position &&
+                speed.compareTo(other.speed) == 0 &&
+                capturedAtMs == other.capturedAtMs &&
+                id == other.id &&
+                state == other.state
     }
 
-    override fun hashCode(): Int = Objects.hash(id, index, position, speed, state, capturedAtMs)
+    override fun hashCode(): Int {
+        var result = id?.hashCode() ?: 0
+        result = 31 * result + index
+        result = 31 * result + position.hashCode()
+        result = 31 * result + speed.hashCode()
+        result = 31 * result + (state?.hashCode() ?: 0)
+        result = 31 * result + capturedAtMs.hashCode()
+        return result
+    }
+
+    override fun toString(): String =
+        "State{$id #$index pos=$position speed=$speed state=$state @$capturedAtMs}"
 }

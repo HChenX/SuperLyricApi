@@ -16,8 +16,18 @@ package com.hchen.superlyricapi.wire
 internal class WireReader(private val buffer: ByteArray) {
     private var cursor = 0
 
+    var position: Int
+        get() = cursor
+        set(value) {
+            if (value !in 0..buffer.size) throw WireFormatException("Illegal position $value")
+            cursor = value
+        }
+
+    val remaining: Int
+        get() = buffer.size - cursor
+
     private fun ensure(count: Int) {
-        if (count < 0 || count > buffer.size - cursor) {
+        if (count < 0 || count > remaining) {
             throw WireFormatException("Truncated payload at $cursor, need $count")
         }
     }
@@ -25,6 +35,12 @@ internal class WireReader(private val buffer: ByteArray) {
     fun readByte(): Int {
         ensure(1)
         return buffer[cursor++].toInt() and 0xFF
+    }
+
+    fun readBool(): Boolean = when (val value = readByte()) {
+        0 -> false
+        1 -> true
+        else -> throw WireFormatException("Bad bool value: $value")
     }
 
     fun readInt(): Int {
@@ -53,14 +69,5 @@ internal class WireReader(private val buffer: ByteArray) {
         val value = String(buffer, cursor, length, Charsets.UTF_8)
         cursor += length
         return value
-    }
-
-    fun position(): Int = cursor
-
-    fun position(newPosition: Int) {
-        if (newPosition !in 0..buffer.size) {
-            throw WireFormatException("Illegal position $newPosition")
-        }
-        cursor = newPosition
     }
 }

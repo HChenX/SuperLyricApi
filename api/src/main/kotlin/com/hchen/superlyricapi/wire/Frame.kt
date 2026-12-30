@@ -16,10 +16,17 @@ import com.hchen.superlyricapi.model.State
 import com.hchen.superlyricapi.model.Stop
 
 /**
- * 线上单帧数据，帧头为 MAGIC 与 FORMAT，其后是结构体，单帧上限 [MAX_SIZE]。
+ * 线上单帧数据（帧头为 MAGIC + FORMAT，后接结构体，单帧上限 [MAX_SIZE]）。
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
-class Frame private constructor() {
+class Frame private constructor(
+    val kind: Kind?,
+    val doc: Lyric?,
+    val state: State?,
+    val stop: Stop?,
+    /** 发布方包名，由服务端填写；STOP 帧与 [Stop.publisher] 保持一致。 */
+    val publisher: String?,
+) {
     enum class Kind {
         /** 全量歌词文档，可附带当前状态 */
         FULL,
@@ -30,24 +37,6 @@ class Frame private constructor() {
         /** 停止事件 */
         STOP,
     }
-
-    var kind: Kind? = null
-        private set
-
-    var doc: Lyric? = null
-        private set
-
-    var state: State? = null
-        private set
-
-    var stop: Stop? = null
-        private set
-
-    /**
-     * 发布方包名，由服务端填写；STOP 帧取自 [Stop.publisher]。
-     */
-    var publisher: String? = null
-        private set
 
     /**
      * 编码为线上字节。
@@ -63,13 +52,13 @@ class Frame private constructor() {
     }
 
     override fun toString(): String =
-        "Frame{${kind}, publisher=$publisher, doc=${doc?.id}, state=${state?.index}}"
+        "Frame{$kind, publisher=$publisher, doc=${doc?.id}, state=${state?.index}}"
 
     companion object {
         /**
-         * 单帧最大字节数，入站与出站一致。
+         * 单帧最大字节数（入站与出站一致）。
          *
-         * binder 单次事务约 1MB，且帧会逐个订阅者复制，因此上限取 512KB。
+         * Binder 单次事务上限约 1MB 且帧会逐订阅者复制，因此上限取 512KB。
          */
         const val MAX_SIZE: Int = 512 * 1024
 
@@ -79,35 +68,22 @@ class Frame private constructor() {
 
         @JvmStatic
         @JvmOverloads
-        fun full(doc: Lyric, state: State?, publisher: String? = null): Frame = Frame().apply {
-            this.kind = Kind.FULL
-            this.doc = doc
-            this.state = state
-            this.publisher = publisher
-        }
+        fun full(doc: Lyric, state: State?, publisher: String? = null): Frame =
+            Frame(Kind.FULL, doc, state, null, publisher)
 
         @JvmStatic
         @JvmOverloads
-        fun state(state: State, publisher: String? = null): Frame = Frame().apply {
-            this.kind = Kind.STATE
-            this.state = state
-            this.publisher = publisher
-        }
+        fun state(state: State, publisher: String? = null): Frame =
+            Frame(Kind.STATE, null, state, null, publisher)
 
         @JvmStatic
-        fun stop(stop: Stop): Frame = Frame().apply {
-            this.kind = Kind.STOP
-            this.stop = stop
-            // 与 Stop.publisher 保持一致
-            this.publisher = stop.publisher
-        }
+        fun stop(stop: Stop): Frame =
+            Frame(Kind.STOP, null, null, stop, stop.publisher)
 
         /**
-         * 解析一帧数据，并校验 kind 与载荷匹配。
+         * 解析帧字节并校验类型与载荷一致。
          *
-         * @param data 完整帧字节
-         * @return 解析结果
-         * @throws WireFormatException 帧头不匹配、数据损坏、缺少必要字段或缺少帧类型
+         * @throws WireFormatException 帧头不匹配、数据损坏、缺载荷或缺帧类型
          */
         @JvmStatic
         fun decode(data: ByteArray): Frame {
@@ -116,7 +92,7 @@ class Frame private constructor() {
 
             val reader = WireReader(data)
             val magic = reader.readInt()
-            if (magic != MAGIC) throw WireFormatException("Bad magic: 0x${Integer.toHexString(magic)}")
+            if (magic != MAGIC) throw WireFormatException("Bad magic: 0x${magic.toUInt().toString(16)}")
 
             val format = reader.readInt()
             if (format != FORMAT) throw WireFormatException("Unsupported format $format, expected $FORMAT")
@@ -129,7 +105,7 @@ class Frame private constructor() {
                 throw WireFormatException("Malformed frame: ${e.message}", e)
             }
 
-            // 已知类型缺载荷是错误，kind 为 null 只表示枚举名未知，交由调用方跳过
+            // 已知类型缺载荷是错误；kind 为 null 只表示枚举名未知，交由调用方跳过
             when (frame.kind) {
                 Kind.FULL -> if (frame.doc == null) throw WireFormatException("FULL frame without doc")
                 Kind.STATE -> if (frame.state == null) throw WireFormatException("STATE frame without state")
@@ -139,14 +115,8 @@ class Frame private constructor() {
             return frame
         }
 
-        /** 由解码器构造帧，调用方负责校验载荷。 */
+        @JvmSynthetic
         internal fun of(kind: Kind?, doc: Lyric?, state: State?, stop: Stop?, publisher: String?): Frame =
-            Frame().apply {
-                this.kind = kind
-                this.doc = doc
-                this.state = state
-                this.stop = stop
-                this.publisher = publisher
-            }
+            Frame(kind, doc, state, stop, publisher)
     }
 }

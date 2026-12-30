@@ -25,18 +25,11 @@ import com.hchen.superlyricapi.model.Word
 import com.hchen.superlyricapi.wire.Frame
 
 /**
- * v4 模型与 3.x 数据模型互转。
+ * v4/v5 模型与 3.x 数据模型互转。
  */
 internal object LegacyV37 {
 
-    /**
-     * 转为 3.x 数据，当前行取首行，进度为 0。
-     *
-     * @param lyric v4 歌词文档
-     * @return 3.x 数据
-     */
-    @JvmStatic
-    @JvmSynthetic
+    /** 转为 3.x 数据（当前行取首行、进度为 0，不含对唱标记）。 */
     fun project(lyric: Lyric): SuperLyricData {
         val projected = Array(lyric.lines.size) { index ->
             val line = lyric.lines[index]
@@ -61,32 +54,18 @@ internal object LegacyV37 {
             .setLyric(projected.firstOrNull())
     }
 
-    /**
-     * 转为 v4 帧，全量生成 FULL，点位生成 STATE。
-     *
-     * 3.x 模型不暴露播放态，因此状态为 null、倍速为 1。
-     *
-     * @param data 3.x 数据，可为 null
-     * @param publisher 发布方包名，可为 null
-     * @return 帧；无法转换时为 null
-     */
-    @JvmStatic
-    @JvmOverloads
-    @JvmSynthetic
+    /** 转为线上帧；3.x 不暴露播放态，因此 state 为 null、speed 为 1。 */
     fun lift(data: SuperLyricData?, publisher: String? = null): Frame? {
         if (data == null) return null
 
         val capturedAtMs = SystemClock.elapsedRealtime()
         if (data.hasAllLyrics()) {
             val doc = toLyric(data) ?: return null
-            val index = if (data.hasCurrentLyricIndex()) {
-                data.currentLyricIndex
-            } else {
-                doc.indexAt(data.position.coerceAtLeast(0L))
-            }
+            val position = data.position.coerceAtLeast(0L)
+            val index = if (data.hasCurrentLyricIndex()) data.currentLyricIndex else doc.indexAt(position)
             return Frame.full(
                 doc,
-                State(doc.id, index, data.position.coerceAtLeast(0L), 1f, null, capturedAtMs),
+                State(doc.id, index, position, 1f, null, capturedAtMs),
                 publisher,
             )
         }
@@ -110,7 +89,6 @@ internal object LegacyV37 {
     @Suppress("UNCHECKED_CAST")
     private fun toLyric(data: SuperLyricData): Lyric? {
         val raw = (data.allLyrics ?: return null) as Array<SuperLyricLine?>
-
         val lines = raw.filterNotNull()
             .map { source ->
                 val start = source.startTime.coerceAtLeast(0L)
@@ -135,7 +113,7 @@ internal object LegacyV37 {
                 data.duration.coerceAtLeast(0L),
                 lines,
             )
-        } catch (invalid: IllegalArgumentException) {
+        } catch (_: IllegalArgumentException) {
             null
         }
     }
@@ -153,7 +131,7 @@ internal object LegacyV37 {
             ?.takeIf { it.isNotEmpty() }
 
     private fun idOf(data: SuperLyricData): String =
-        data.lyricId?.takeIf { it.isNotEmpty() } ?: metaKey(data.title, data.artist)
+        data.lyricId?.takeIf { it.isNotBlank() } ?: metaKey(data.title, data.artist)
 
     private fun metaKey(title: String?, artist: String?): String =
         "${title.orEmpty().trim()}##${artist.orEmpty().trim()}"

@@ -25,21 +25,22 @@ import com.hchen.superlyricapi.wire.FrameTooLargeException
 import com.hchen.superlyricapi.wire.WireFormatException
 
 /**
- * 4.0 服务端的传输实现。
+ * v4/v5 服务端传输实现。所有远端 Binder 调用均在锁外执行。
  */
 internal class V4Transport(private val service: ISuperLyricService) : Transport {
     private var listener: ILyricFrameListener.Stub? = null
+
+    @Volatile
     private var warnedUnknownKind = false
 
     @Volatile
-    private var version = -1
+    private var version = 0
 
-    @Synchronized
     override fun publish(lyric: Lyric): Int {
         val frame = try {
             Frame.full(lyric, null).encode()
         } catch (e: FrameTooLargeException) {
-            Log.e(TAG, "Frame too large: ${e.message}")
+            Log.e(TAG, e.message ?: "Frame exceeds MAX_SIZE")
             return Publisher.PublishResult.PAYLOAD_TOO_LARGE.code
         }
         return service.publish(frame)
@@ -50,65 +51,61 @@ internal class V4Transport(private val service: ISuperLyricService) : Transport 
         return Publisher.PublishResult.OK.code
     }
 
-    @Synchronized
     override fun register(sink: FrameSink): Int {
-        val stub = listener ?: FrameListener(sink).also { listener = it }
+        val stub = synchronized(this) { listener ?: FrameListener(sink).also { listener = it } }
         return service.registerListener(stub)
     }
 
-    @Synchronized
     override fun unregister() {
-        val stub = listener ?: return
+        val stub = synchronized(this) { listener.also { listener = null } } ?: return
         service.unregisterListener(stub)
-        listener = null
     }
 
-    @Synchronized
     override fun isRegistered(): Boolean {
-        val stub = listener ?: return false
-        return if (apiVersion() >= BuildConfig.API_VERSION) service.isListenerRegistered(stub) else true
+        val stub = synchronized(this) { listener } ?: return false
+        return if (queryApiVersion() >= BuildConfig.API_VERSION) service.isListenerRegistered(stub) else true
     }
 
     override fun latest(): Frame? = service.latest()?.let(Frame::decode)
 
     override fun status(): SuperLyric.ServiceStatus {
-        val version = apiVersion()
+        val resolved = try {
+            queryApiVersion()
+        } catch (_: RemoteException) {
+            BinderHub.reset()
+            return SuperLyric.ServiceStatus.UNAVAILABLE
+        }
         return when {
-            version <= 0 -> SuperLyric.ServiceStatus.DENIED
-            version >= BuildConfig.API_VERSION -> SuperLyric.ServiceStatus.V5
+            resolved <= 0 -> SuperLyric.ServiceStatus.DENIED
+            resolved >= BuildConfig.API_VERSION -> SuperLyric.ServiceStatus.V5
             else -> SuperLyric.ServiceStatus.V4
         }
     }
 
-    override fun apiVersion(): Int {
-        val cached = version
-        if (cached >= 0) return cached
-
-        return try {
-            service.apiVersion.also { version = it }
-        } catch (_: RemoteException) {
-            0
-        }
+    override fun apiVersion(): Int = try {
+        queryApiVersion()
+    } catch (_: RemoteException) {
+        BinderHub.reset()
+        0
     }
 
-    /**
-     * 记录未知帧类型，只记录一次。
-     */
+    @Throws(RemoteException::class)
+    private fun queryApiVersion(): Int {
+        val cached = version
+        if (cached > 0) return cached
+        return service.apiVersion.also { if (it > 0) version = it }
+    }
+
     private fun warnUnknownKind(frame: ByteArray) {
         if (warnedUnknownKind) return
-
         warnedUnknownKind = true
-        val head = hexHead(frame)
-        Log.w(TAG, "Unknown frame kind, size=${frame.size}, head=$head, serverApiVersion=${apiVersion()}")
+        Log.w(TAG, "Unknown frame kind: size=${frame.size}, head=${hexHead(frame)}, serverApi=${apiVersion()}")
     }
 
-    private fun hexHead(frame: ByteArray, limit: Int = 48): String {
-        val builder = StringBuilder(limit * 2)
+    private fun hexHead(frame: ByteArray, limit: Int = 48): String = buildString(minOf(limit, frame.size) * 2) {
         for (i in 0 until minOf(limit, frame.size)) {
-            val value = frame[i].toInt() and 0xFF
-            builder.append(value.toString(16).padStart(2, '0'))
+            append((frame[i].toInt() and 0xFF).toString(16).padStart(2, '0'))
         }
-        return builder.toString()
     }
 
     private inner class FrameListener(private val sink: FrameSink) : ILyricFrameListener.Stub() {
@@ -133,15 +130,7 @@ internal class V4Transport(private val service: ISuperLyricService) : Transport 
     companion object {
         private const val TAG = "SuperLyric"
 
-        /**
-         * 由 IBinder 创建实例。
-         *
-         * @param binder 服务端 binder，可为 null
-         * @return 传输实现；binder 为空时为 null
-         */
-        fun probe(binder: IBinder?): Transport? {
-            val service = binder?.let(ISuperLyricService.Stub::asInterface) ?: return null
-            return V4Transport(service)
-        }
+        fun probe(binder: IBinder?): Transport? =
+            binder?.let(ISuperLyricService.Stub::asInterface)?.let(::V4Transport)
     }
 }

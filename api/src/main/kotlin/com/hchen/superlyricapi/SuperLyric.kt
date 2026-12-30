@@ -16,37 +16,23 @@ import com.hchen.superlyricapi.internal.PublisherImpl
 import com.hchen.superlyricapi.internal.ReceiverImpl
 
 /**
- * API 入口，提供发布端与接收端句柄。
+ * SuperLyricApi 入口。
  */
 object SuperLyric {
-    /**
-     * 本机是否注册了歌词服务。
-     *
-     * 只判断服务是否在线，授权与版本见 [status]。
-     *
-     * @return 服务在线时为 true
-     */
+    /** 本机是否注册了歌词服务，不代表已获授权；授权与代次见 [status]。 */
     @JvmStatic
     @WorkerThread
     fun isAvailable(): Boolean = BinderHub.transport() != null
 
-    /**
-     * 查询服务端状态。
-     *
-     * 4.0 服务端会阻塞在 binder 上，3.x 直接返回 [ServiceStatus.LEGACY]。
-     *
-     * @return 服务端状态
-     */
+    /** 查询服务端在线、授权与代次状态。 */
     @JvmStatic
     @WorkerThread
     fun status(): ServiceStatus = BinderHub.transport()?.status() ?: ServiceStatus.UNAVAILABLE
 
     /**
-     * 查询服务端实现的 API 版本，会阻塞在 binder 上。
+     * 查询服务端实现的 API 版本号。
      *
-     * 3.x 服务端、未授权与服务不可用都返回 0，区分职责交给 [status]。
-     *
-     * @return 版本号，未知时为 0
+     * 3.x 服务端、未授权或不可用均返回 0，区分原因见 [status]。
      */
     @JvmStatic
     @WorkerThread

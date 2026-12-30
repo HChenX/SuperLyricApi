@@ -81,7 +81,7 @@ class LyricCacheTest {
 
     @Test
     fun fullFrameProducesAView() {
-        val cache = LyricCache(Fake()) { }
+        val cache = LyricCache(Fake())
 
         val view = cache.resolve(Frame.full(doc("s1"), state("s1", 0, 0), "com.example.music"))
 
@@ -93,7 +93,7 @@ class LyricCacheTest {
 
     @Test
     fun stateUpdatesIndexAndPosition() {
-        val cache = LyricCache(Fake()) { }
+        val cache = LyricCache(Fake())
         cache.resolve(Frame.full(doc("s1"), state("s1", 0, 0)))
 
         val view = cache.resolve(Frame.state(state("s1", 2, 2200)))
@@ -106,20 +106,23 @@ class LyricCacheTest {
     @Test
     fun stateWithoutDocumentHealsAsynchronously() {
         val fake = Fake()
-        fake.latestFrame = Frame.full(doc("s1"), state("s1", 1, 1200))
+        fake.latestFrame = Frame.full(doc("s1"), state("s1", 2, 2200))
 
         val delivered = CopyOnWriteArrayList<LyricView>()
+        val drops = CopyOnWriteArrayList<Receiver.DropReason>()
         val latch = CountDownLatch(1)
-        val cache = LyricCache(fake) { view ->
+        val cache = LyricCache(fake, { view ->
             delivered += view
             latch.countDown()
-        }
+        }, { drops += it })
 
-        // 缓存为空时只收到 STATE 帧：同步返回 null，自愈在后台线程完成
+        // 缓存为空时只收到 STATE 帧：同步返回 null，自愈在后台线程完成且优先采用更新鲜的远端状态
         assertNull(cache.resolve(Frame.state(state("s1", 1, 1200))))
 
         assertTrue("heal result was not delivered", latch.await(2, TimeUnit.SECONDS))
-        assertEquals("b", delivered.first().line!!.text)
+        assertEquals("c", delivered.first().line!!.text)
+        assertEquals(2200L, delivered.first().position)
+        assertTrue("successful heal must not be counted as dropped", drops.isEmpty())
     }
 
     @Test
@@ -127,7 +130,7 @@ class LyricCacheTest {
         val fake = Fake()
         fake.latestDelayMs = 500
         fake.latestFrame = Frame.full(doc("s1"), state("s1", 0, 0))
-        val cache = LyricCache(fake) { }
+        val cache = LyricCache(fake)
 
         val startedAt = System.nanoTime()
         cache.resolve(Frame.state(state("s1", 1, 1000)))
@@ -142,19 +145,25 @@ class LyricCacheTest {
         fake.latestFrame = Frame.full(doc("track-B"), state("track-B", 0, 0))
 
         val delivered = CopyOnWriteArrayList<LyricView>()
-        val cache = LyricCache(fake) { delivered += it }
+        val drops = CopyOnWriteArrayList<Receiver.DropReason>()
+        val dropLatch = CountDownLatch(1)
+        val cache = LyricCache(fake, { delivered += it }, {
+            drops += it
+            dropLatch.countDown()
+        })
 
         assertNull(cache.resolve(Frame.state(state("track-A", 1, 1000))))
         assertTrue(fake.latestCalled.await(2, TimeUnit.SECONDS))
-        Thread.sleep(100)
+        assertTrue("failed heal must report NO_SESSION", dropLatch.await(2, TimeUnit.SECONDS))
 
         assertTrue("must never splice another track's lyrics in", delivered.isEmpty())
+        assertEquals(listOf(Receiver.DropReason.NO_SESSION), drops)
         assertNull(cache.doc)
     }
 
     @Test
     fun stopClearsTheDocument() {
-        val cache = LyricCache(Fake()) { }
+        val cache = LyricCache(Fake())
         cache.resolve(Frame.full(doc("s1"), state("s1", 0, 0)))
 
         assertNull(cache.resolve(Frame.stop(Stop("s1", StopReason.STOPPED))))
@@ -163,7 +172,7 @@ class LyricCacheTest {
 
     @Test
     fun missingIndexIsDerivedFromPosition() {
-        val cache = LyricCache(Fake()) { }
+        val cache = LyricCache(Fake())
         cache.resolve(Frame.full(doc("s1"), null))
 
         val view = cache.resolve(Frame.state(state("s1", -1, 1500)))

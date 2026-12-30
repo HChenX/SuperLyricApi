@@ -10,6 +10,7 @@
  */
 package com.hchen.superlyricapi.internal
 
+import android.os.RemoteException
 import com.hchen.superlyricapi.Publisher
 import com.hchen.superlyricapi.Receiver
 import com.hchen.superlyricapi.SuperLyric
@@ -28,13 +29,15 @@ import org.junit.Test
 
 class V4TransportTest {
 
-    private class FakeService(private val version: Int) : ISuperLyricService.Stub() {
+    private class FakeService(var version: Int) : ISuperLyricService.Stub() {
         var published: ByteArray? = null
         var listener: ILyricFrameListener? = null
         var registerCalls = 0
         var unregisterCalls = 0
         var registered = true
         var latestFrame: ByteArray? = null
+        var failOnApiVersion = false
+        var failOnUnregister = false
 
         override fun publish(frame: ByteArray?): Int {
             published = frame
@@ -50,13 +53,17 @@ class V4TransportTest {
         }
 
         override fun unregisterListener(listener: ILyricFrameListener?) {
+            if (failOnUnregister) throw RemoteException("dead")
             this.listener = null
             unregisterCalls++
         }
 
         override fun latest(): ByteArray? = latestFrame
 
-        override fun getApiVersion(): Int = version
+        override fun getApiVersion(): Int {
+            if (failOnApiVersion) throw RemoteException("dead")
+            return version
+        }
 
         override fun isListenerRegistered(listener: ILyricFrameListener?): Boolean = registered
     }
@@ -159,5 +166,41 @@ class V4TransportTest {
         service.latestFrame = Frame.state(State("song", 1, 1200L, 1f, null, 0L)).encode()
 
         assertEquals(Frame.Kind.STATE, V4Transport(service).latest()?.kind)
+    }
+
+    @Test
+    fun deniedVersionIsNotPermanentlyCached() {
+        val service = FakeService(0)
+        val transport = V4Transport(service)
+
+        assertEquals(SuperLyric.ServiceStatus.DENIED, transport.status())
+        assertEquals(0, transport.apiVersion())
+
+        service.version = 50
+        assertEquals(SuperLyric.ServiceStatus.V5, transport.status())
+        assertEquals(50, transport.apiVersion())
+    }
+
+    @Test
+    fun deadServiceDuringStatusReportsUnavailableInsteadOfDenied() {
+        val service = FakeService(50).apply { failOnApiVersion = true }
+        val transport = V4Transport(service)
+
+        assertEquals(SuperLyric.ServiceStatus.UNAVAILABLE, transport.status())
+    }
+
+    @Test
+    fun unregisterClearsLocalStubEvenWhenRemoteFails() {
+        val service = FakeService(50)
+        val transport = V4Transport(service)
+        transport.register(Sink())
+        service.failOnUnregister = true
+
+        try {
+            transport.unregister()
+        } catch (_: RemoteException) {
+        }
+
+        assertFalse(transport.isRegistered())
     }
 }

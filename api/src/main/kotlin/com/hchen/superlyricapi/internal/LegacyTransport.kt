@@ -28,11 +28,12 @@ import com.hchen.superlyricapi.model.StopReason
 import com.hchen.superlyricapi.wire.Frame
 
 /**
- * 3.x 服务端的传输实现。
+ * 3.x 服务端传输实现。
  */
-@Suppress("DEPRECATION")
 internal class LegacyTransport(private val manager: ISuperLyricManager) : Transport {
+    @Volatile
     private var publisherRegistered = false
+
     private var receiver: ISuperLyricReceiver.Stub? = null
 
     override fun publish(lyric: Lyric): Int {
@@ -48,23 +49,22 @@ internal class LegacyTransport(private val manager: ISuperLyricManager) : Transp
     }
 
     override fun register(sink: FrameSink): Int {
-        val stub = receiver ?: createReceiver(sink).also { receiver = it }
+        val stub = synchronized(this) { receiver ?: createReceiver(sink).also { receiver = it } }
         manager.registerReceiver(stub)
         return Receiver.RegisterResult.UNCONFIRMED.code
     }
 
     override fun unregister() {
-        val stub = receiver ?: return
+        val stub = synchronized(this) { receiver.also { receiver = null } } ?: return
         manager.unregisterReceiver(stub)
-        receiver = null
     }
 
     override fun isRegistered(): Boolean {
-        val stub = receiver ?: return false
+        val stub = synchronized(this) { receiver } ?: return false
         return manager.isReceiverRegistered(stub)
     }
 
-    override fun latest(): Frame? = LegacyV37.lift(manager.latestLyric, null)
+    override fun latest(): Frame? = LegacyV37.lift(manager.latestLyric)
 
     override fun status(): SuperLyric.ServiceStatus = SuperLyric.ServiceStatus.LEGACY
 
@@ -91,22 +91,14 @@ internal class LegacyTransport(private val manager: ISuperLyricManager) : Transp
             }
             publisherRegistered = true
         } catch (e: RemoteException) {
-            Log.w(TAG, "Cannot register as a legacy publisher: ${e.message}")
+            Log.w(TAG, "Legacy publisher registration failed: ${e.message}")
         }
     }
 
     companion object {
         private const val TAG = "SuperLyric"
 
-        /**
-         * 由 IBinder 创建实例。
-         *
-         * @param binder 服务端 binder，可为 null
-         * @return 传输实现；binder 为空时为 null
-         */
-        fun probe(binder: IBinder?): Transport? {
-            val manager = binder?.let(ISuperLyricManager.Stub::asInterface) ?: return null
-            return LegacyTransport(manager)
-        }
+        fun probe(binder: IBinder?): Transport? =
+            binder?.let(ISuperLyricManager.Stub::asInterface)?.let(::LegacyTransport)
     }
 }

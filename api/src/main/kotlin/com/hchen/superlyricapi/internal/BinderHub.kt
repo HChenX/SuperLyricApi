@@ -17,7 +17,7 @@ import android.os.ServiceManager
 import android.util.Log
 
 /**
- * 服务定位。binder 死亡后清空缓存，下一次调用重新探测。
+ * 服务定位与缓存。Binder 死亡后清空缓存，下次调用重新探测。
  */
 @SuppressLint("SoonBlockedPrivateApi", "DiscouragedPrivateApi", "PrivateApi")
 internal object BinderHub {
@@ -31,11 +31,6 @@ internal object BinderHub {
     @Volatile
     private var injected: Transport? = null
 
-    /**
-     * 获取传输实现，结果会缓存。
-     *
-     * @return 传输实现；服务不存在时为 null
-     */
     fun transport(): Transport? {
         injected?.let { return it }
         cached?.let { return it }
@@ -51,23 +46,21 @@ internal object BinderHub {
         }
     }
 
-    /**
-     * 测试用：覆盖探测结果。
-     */
     fun injectForTest(transport: Transport?) {
         injected = transport
-        cached = null
+        synchronized(this) {
+            cached = null
+        }
     }
 
     private fun probe(): Transport? {
         probeService(SERVICE_V4) { binder ->
-            V4Transport.probe(binder)?.also { watch(binder) }
+            V4Transport.probe(binder)?.takeIf { watch(binder, it) }
         }?.let { return it }
 
         probeService(SERVICE_LEGACY) { binder ->
-            LegacyTransport.probe(binder)?.also {
-                Log.i(TAG, "Falling back to the legacy 3.x service")
-                watch(binder)
+            LegacyTransport.probe(binder)?.takeIf { watch(binder, it) }?.also {
+                Log.i(TAG, "Using legacy 3.x service")
             }
         }?.let { return it }
 
@@ -77,16 +70,18 @@ internal object BinderHub {
     private inline fun probeService(name: String, create: (IBinder) -> Transport?): Transport? = try {
         ServiceManager.getService(name)?.let(create)
     } catch (t: Throwable) {
-        Log.w(TAG, "Service probe failed for $name: ${t.message}")
+        Log.w(TAG, "Probe failed for $name: ${t.message}")
         null
     }
 
-    private fun watch(binder: IBinder) {
-        try {
-            binder.linkToDeath({
-                synchronized(this) { cached = null }
-            }, 0)
-        } catch (ignored: RemoteException) {
-        }
+    private fun watch(binder: IBinder, transport: Transport): Boolean = try {
+        binder.linkToDeath({
+            synchronized(this) {
+                if (cached === transport) cached = null
+            }
+        }, 0)
+        true
+    } catch (_: RemoteException) {
+        false
     }
 }

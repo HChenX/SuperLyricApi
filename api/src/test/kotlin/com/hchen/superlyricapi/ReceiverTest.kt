@@ -31,6 +31,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+
 class ReceiverTest {
 
     private class Fake : Transport {
@@ -42,6 +46,7 @@ class ReceiverTest {
         var registered = true
         var latestFrame: Frame? = null
         var serviceStatus = SuperLyric.ServiceStatus.V4
+        var onRegister: ((FrameSink) -> Unit)? = null
 
         override fun publish(lyric: Lyric): Int = 0
 
@@ -52,6 +57,7 @@ class ReceiverTest {
             if (registerCode != 0) return registerCode
 
             this.sink = sink
+            onRegister?.invoke(sink)
             return 0
         }
 
@@ -298,5 +304,41 @@ class ReceiverTest {
     @Test
     fun serverApiVersionComesFromTheTransport() {
         assertEquals(40, SuperLyric.serverApiVersion())
+    }
+
+    @Test
+    fun syncCallbackUnregisterFromAnotherThreadDoesNotDeadlock() {
+        val listener = Recording()
+        val unregDone = CountDownLatch(1)
+        fake.onRegister = { sink ->
+            val t = thread {
+                receiver.unregister(listener)
+                unregDone.countDown()
+            }
+            assertTrue("unregister deadlocked while register was in flight", unregDone.await(2, TimeUnit.SECONDS))
+            t.join(1000)
+            sink.onFrame(fullFrame())
+        }
+
+        assertEquals(Receiver.RegisterResult.OK, receiver.register(listener))
+        assertFalse(receiver.isRegistered(listener))
+        assertTrue(fake.unregisterCalls >= 1)
+    }
+
+    @Test
+    fun latestRefreshesCacheWhenTransportChanges() {
+        val oldTransport = Fake().apply { latestFrame = fullFrame() }
+        BinderHub.injectForTest(oldTransport)
+        assertTrue(receiver.latest() is SessionSnapshot.Active)
+
+        val newTransport = Fake().apply {
+            latestFrame = Frame.state(State("new-track", 0, 0L, 1f, PlaybackState.PLAYING, 0L))
+        }
+        BinderHub.injectForTest(newTransport)
+        assertEquals(SessionSnapshot.Idle, receiver.latest())
+        // 触发的自愈应该请求 newTransport，而非已废弃的 oldTransport
+        Thread.sleep(100)
+        assertEquals(1, oldTransport.latestCalls)
+        assertTrue(newTransport.latestCalls >= 2)
     }
 }

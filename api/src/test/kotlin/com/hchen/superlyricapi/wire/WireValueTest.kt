@@ -113,4 +113,25 @@ class WireValueTest {
             reader.readStructFields { _, tag -> structListOrNull(tag, WordCodec) }
         }
     }
+
+    @Test
+    fun invalidBoolValueIsRejected() {
+        val reader = WireReader(byteArrayOf(2))
+
+        assertThrows(WireFormatException::class.java) { reader.boolValue(WireTag.BOOL) }
+    }
+
+    @Test
+    fun lineWithoutDuetFieldDefaultsToFalse() {
+        val writer = WireWriter()
+        writer.writeInt(3)
+        writer.writeStringField(1, "v4 line")
+        writer.writeLongField(2, 100L)
+        writer.writeLongField(3, 900L)
+
+        val line = LineCodec.read(WireReader(writer.toByteArray()))
+
+        assertEquals("v4 line", line.text)
+        assertEquals(false, line.isDuet)
+    }
 }

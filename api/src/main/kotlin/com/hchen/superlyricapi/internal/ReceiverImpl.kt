@@ -23,22 +23,17 @@ import com.hchen.superlyricapi.Receiver.UnregisterResult
 import com.hchen.superlyricapi.SessionSnapshot
 import com.hchen.superlyricapi.SuperLyric
 import com.hchen.superlyricapi.model.Stop
-import com.hchen.superlyricapi.model.StopReason
 import com.hchen.superlyricapi.wire.Frame
 import com.hchen.superlyricapi.wire.WireFormatException
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
- * [Receiver] 的实现。
- *
- * 生命周期操作按对象监视器串行，帧投递只取 [stateLock]，两者互不阻塞。
+ * [Receiver] 实现。所有 Binder 调用与监听器回调均在 [stateLock] 之外执行。
  */
 internal object ReceiverImpl : Receiver, FrameSink {
     private const val TAG = "SuperLyric"
 
     private val listeners = CopyOnWriteArrayList<LyricListener>()
-
-    /** 保护绑定状态与计数。 */
     private val stateLock = Any()
 
     private var bound: Transport? = null
@@ -48,18 +43,19 @@ internal object ReceiverImpl : Receiver, FrameSink {
     private var lastDrop: DropReason? = null
     private var lastDeliveryAtMs = 0L
 
-    @Synchronized
     override fun register(listener: LyricListener): RegisterResult {
         val transport = BinderHub.transport() ?: return RegisterResult.SERVICE_UNAVAILABLE
-        val added = listeners.addIfAbsent(listener)
 
-        val stale = synchronized(stateLock) {
-            if (bound === transport) {
+        val added: Boolean
+        val stale: Transport?
+        synchronized(stateLock) {
+            added = listeners.addIfAbsent(listener)
+            stale = if (bound === transport) {
                 null
             } else {
                 val previous = bound
                 bound = transport
-                cache = LyricCache(transport, ::deliverView)
+                cache = LyricCache(transport, ::deliverView, ::recordDrop)
                 delivered = 0L
                 dropped = 0L
                 lastDrop = null
@@ -70,7 +66,7 @@ internal object ReceiverImpl : Receiver, FrameSink {
         stale?.let(::disconnect)
 
         val result = try {
-            RegisterResult.fromCode(transport.register(this))
+            registerResultOf(transport.register(this))
         } catch (e: RemoteException) {
             Log.w(TAG, "register() failed: ${e.message}")
             BinderHub.reset()
@@ -78,34 +74,56 @@ internal object ReceiverImpl : Receiver, FrameSink {
         }
 
         if (result != RegisterResult.OK && result != RegisterResult.UNCONFIRMED) {
-            if (added) listeners.remove(listener)
-            if (listeners.isEmpty()) detachAndDisconnect()
+            val toDisconnect = synchronized(stateLock) {
+                if (added) listeners.remove(listener)
+                if (listeners.isEmpty() && bound === transport) detachLocked() else null
+            }
+            if (result != RegisterResult.SERVICE_UNAVAILABLE) {
+                toDisconnect?.let(::disconnect)
+            }
+            return result
         }
+
+        // 注册期间若所有监听器已被注销，立即在锁外撤销服务端订阅
+        val orphaned = synchronized(stateLock) {
+            if (listeners.isEmpty()) {
+                if (bound === transport) detachLocked()
+                transport
+            } else {
+                null
+            }
+        }
+        orphaned?.let(::disconnect)
         return result
     }
 
-    @Synchronized
     override fun unregister(listener: LyricListener): UnregisterResult {
-        if (!listeners.remove(listener)) return UnregisterResult.NOT_REGISTERED
-        if (listeners.isNotEmpty()) return UnregisterResult.REMOVED
+        val toDisconnect = synchronized(stateLock) {
+            if (!listeners.remove(listener)) return UnregisterResult.NOT_REGISTERED
+            if (listeners.isNotEmpty()) return UnregisterResult.REMOVED
+            detachLocked()
+        } ?: return UnregisterResult.REMOVED
 
-        val transport = detach() ?: return UnregisterResult.REMOVED
-        disconnect(transport)
+        disconnect(toDisconnect)
         return UnregisterResult.DISCONNECTED
     }
 
-    @Synchronized
     override fun unregisterAll(): Boolean {
-        listeners.clear()
-        val transport = detach() ?: return false
-        disconnect(transport)
+        val toDisconnect = synchronized(stateLock) {
+            listeners.clear()
+            detachLocked()
+        } ?: return false
+
+        disconnect(toDisconnect)
         return true
     }
 
     override fun isRegistered(listener: LyricListener): Boolean {
-        if (!listeners.contains(listener)) return false
+        val transport = synchronized(stateLock) {
+            if (!listeners.contains(listener)) return false
+            bound
+        } ?: return false
 
-        val transport = synchronized(stateLock) { bound } ?: return false
         return try {
             transport.isRegistered()
         } catch (e: RemoteException) {
@@ -117,7 +135,10 @@ internal object ReceiverImpl : Receiver, FrameSink {
 
     override fun latest(): SessionSnapshot {
         val transport = BinderHub.transport() ?: return SessionSnapshot.Unavailable
-        if (transport.status() == SuperLyric.ServiceStatus.DENIED) return SessionSnapshot.Unavailable
+        val status = transport.status()
+        if (status == SuperLyric.ServiceStatus.DENIED || status == SuperLyric.ServiceStatus.UNAVAILABLE) {
+            return SessionSnapshot.Unavailable
+        }
 
         val frame = try {
             transport.latest()
@@ -131,12 +152,13 @@ internal object ReceiverImpl : Receiver, FrameSink {
             return SessionSnapshot.Idle
         } ?: return SessionSnapshot.Idle
 
-        val view = cacheFor(transport).resolve(frame)
-        return when {
-            view != null -> SessionSnapshot.Active(view)
-            frame.kind == Frame.Kind.STOP -> SessionSnapshot.Ended(frame.stop ?: Stop(null, StopReason.STOPPED))
-            else -> SessionSnapshot.Idle
+        if (frame.kind == Frame.Kind.STOP) {
+            cacheFor(transport).clear()
+            return frame.stop?.let(SessionSnapshot::Ended) ?: SessionSnapshot.Idle
         }
+
+        val view = cacheFor(transport).resolve(frame)
+        return view?.let(SessionSnapshot::Active) ?: SessionSnapshot.Idle
     }
 
     override fun stats(): Stats = synchronized(stateLock) { Stats(delivered, dropped, lastDrop, lastDeliveryAtMs) }
@@ -149,32 +171,27 @@ internal object ReceiverImpl : Receiver, FrameSink {
         }
 
         if (frame.kind == Frame.Kind.STOP) {
-            val stop = frame.stop ?: Stop(null, StopReason.STOPPED, frame.publisher)
+            val stop = frame.stop ?: return
             active.clear()
             deliverStop(stop)
             return
         }
 
-        val view = active.resolve(frame)
-        if (view == null) recordDrop(DropReason.NO_SESSION) else deliverView(view)
+        active.resolve(frame)?.let(::deliverView)
     }
 
     override fun onDrop(reason: DropReason) = recordDrop(reason)
 
     private fun cacheFor(transport: Transport): LyricCache = synchronized(stateLock) {
-        cache ?: LyricCache(transport, ::deliverView).also { cache = it }
+        cache?.takeIf { it.transport === transport }
+            ?: LyricCache(transport, ::deliverView, ::recordDrop).also { cache = it }
     }
 
-    private fun detach(): Transport? = synchronized(stateLock) {
+    private fun detachLocked(): Transport? {
         val current = bound
         bound = null
         cache = null
-        current
-    }
-
-    private fun detachAndDisconnect() {
-        val transport = detach() ?: return
-        disconnect(transport)
+        return current
     }
 
     private fun disconnect(transport: Transport) {
@@ -217,4 +234,7 @@ internal object ReceiverImpl : Receiver, FrameSink {
             }
         }
     }
+
+    private fun registerResultOf(code: Int): RegisterResult =
+        RegisterResult.entries.firstOrNull { it.code == code } ?: RegisterResult.REJECTED
 }

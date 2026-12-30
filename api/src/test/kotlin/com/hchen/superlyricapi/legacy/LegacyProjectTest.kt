@@ -120,4 +120,14 @@ class LegacyProjectTest {
     fun liftIgnoresNull() {
         assertNull(LegacyV37.lift(null))
     }
+
+    @Test
+    fun liftFallsBackToMetaKeyWhenLyricIdIsBlank() {
+        val data = LegacyV37.project(sample()).setLyricId("   ")
+
+        val frame = LegacyV37.lift(data)
+
+        assertNotNull(frame)
+        assertEquals("Title##Artist", frame?.doc?.id)
+    }
 }

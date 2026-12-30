@@ -21,24 +21,22 @@ import java.util.concurrent.Executors
  */
 object SuperLyricKotlinDemo {
 
-    /**
-     * 接收端示例，阻塞调用放在后台线程。
-     */
     fun receiverDemo() {
         val worker = Executors.newSingleThreadExecutor()
         worker.execute {
             SuperLyric.receiver().register(object : LyricListener {
                 override fun onLyric(view: LyricView) {
                     val line = view.line ?: return
-                    line.words?.forEach { word -> word.text }
+                    line.isDuet
+                    line.words?.forEach { it.text }
 
-                    val position = view.positionAt()
-                    val stats = SuperLyric.receiver().stats()
+                    view.positionAt()
+                    SuperLyric.receiver().stats()
                 }
 
                 override fun onStop(stop: Stop) {
-                    val reason = stop.reason
-                    val publisher = stop.publisher
+                    stop.reason
+                    stop.publisher
                 }
             })
 
@@ -53,36 +51,45 @@ object SuperLyricKotlinDemo {
         worker.shutdown()
     }
 
-    /**
-     * 发布端示例，阻塞调用放在后台线程。
-     */
     fun publisherDemo() {
         val worker = Executors.newSingleThreadExecutor()
         worker.execute {
             when (SuperLyric.status()) {
-                SuperLyric.ServiceStatus.V5, SuperLyric.ServiceStatus.V4 -> Unit
-                SuperLyric.ServiceStatus.LEGACY -> Unit
-                SuperLyric.ServiceStatus.DENIED, SuperLyric.ServiceStatus.UNAVAILABLE -> return@execute
+                SuperLyric.ServiceStatus.V5,
+                SuperLyric.ServiceStatus.V4,
+                SuperLyric.ServiceStatus.LEGACY,
+                -> Unit
+                SuperLyric.ServiceStatus.DENIED,
+                SuperLyric.ServiceStatus.UNAVAILABLE,
+                -> return@execute
             }
 
             val lines = listOf(
                 Line(
-                    "你好世界", 0, 900,
-                    listOf(Word("你好", 0, 400), Word("世界", 400, 900)),
-                    "Hello World",
-                    "Ni Hao Shi Jie",
+                    text = "你好世界",
+                    start = 0,
+                    end = 900,
+                    words = listOf(Word("你好", 0, 400), Word("世界", 400, 900)),
+                    translation = "Hello World",
+                    phonetic = "Ni Hao Shi Jie",
                 ),
-                Line("下一句歌词", 900, 2000),
+                Line(
+                    text = "对唱副声部",
+                    start = 900,
+                    end = 2000,
+                    isDuet = true,
+                ),
             )
             val doc = Lyric("song_1001", "歌曲标题", "艺术家名称", "专辑名称", 180_000L, lines)
 
             when (SuperLyric.publisher().publish(doc)) {
-                Publisher.PublishResult.OK -> Unit
-                Publisher.PublishResult.UNCONFIRMED -> Unit
+                Publisher.PublishResult.OK,
+                Publisher.PublishResult.UNCONFIRMED,
+                -> Unit
                 else -> Unit
             }
 
-            val cleared = SuperLyric.publisher().clear()
+            SuperLyric.publisher().clear()
         }
         worker.shutdown()
     }
