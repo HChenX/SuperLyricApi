@@ -215,4 +215,5 @@ SuperLyric.receiver().unregister(listener);
 
 ## 相关项目
 
+- [SuperLyricX](https://github.com/HChenX/SuperLyricX)
 - [SuperLyric](https://github.com/HChenX/SuperLyric)

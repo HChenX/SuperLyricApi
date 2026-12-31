@@ -215,4 +215,5 @@ Limits of the 3.x channel:
 
 ## Related
 
+- [SuperLyricX](https://github.com/HChenX/SuperLyricX)
 - [SuperLyric](https://github.com/HChenX/SuperLyric)
